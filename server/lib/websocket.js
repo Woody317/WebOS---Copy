@@ -1,0 +1,320 @@
+/**
+ * WebSocket 实时同步服务
+ * 管理文件系统事件的实时推送到所有连接的客户端
+ */
+
+const chokidar = require('chokidar')
+const path = require('path')
+
+class WebSocketManager {
+  constructor(io, sharedPath) {
+    this.io = io
+    this.sharedPath = sharedPath
+    this.watcher = null
+    this.clients = new Map()
+    this.devices = new Map()  // 存储设备信息
+    this.debounceTimers = new Map()
+
+    this.init()
+  }
+
+  /**
+   * 初始化 WebSocket 事件
+   */
+  init() {
+    this.io.on('connection', (socket) => {
+      console.log(`✅ 客户端连接: ${socket.id}`)
+      
+      // 收集设备信息
+      const deviceInfo = {
+        id: socket.id,
+        userAgent: socket.handshake.headers['user-agent'] || 'Unknown',
+        ip: socket.handshake.address,
+        connectedAt: new Date().toISOString(),
+        name: this.getDeviceName(socket.handshake.headers['user-agent'])
+      }
+
+      this.clients.set(socket.id, {
+        id: socket.id,
+        connectedAt: new Date()
+      })
+
+      this.devices.set(socket.id, deviceInfo)
+
+      // 发送连接成功消息
+      socket.emit('connected', {
+        message: 'WebSocket 连接成功',
+        clientId: socket.id,
+        deviceInfo: deviceInfo,
+        timestamp: new Date().toISOString()
+      })
+
+      // 广播设备列表更新
+      this.broadcastDeviceList()
+
+      // 监听客户端事件
+      this.setupSocketListeners(socket)
+
+      // 客户端断开连接
+      socket.on('disconnect', () => {
+        console.log(`❌ 客户端断开连接: ${socket.id}`)
+        this.clients.delete(socket.id)
+        this.devices.delete(socket.id)
+        
+        // 广播设备列表更新
+        this.broadcastDeviceList()
+
+        if (this.clients.size === 0) {
+          console.log('⚠️ 无连接的客户端，停止文件监听')
+          this.stopWatcher()
+        }
+      })
+
+      // 错误处理
+      socket.on('error', (error) => {
+        console.error(`⚠️ Socket 错误 [${socket.id}]:`, error)
+      })
+    })
+  }
+
+  /**
+   * 设置单个 Socket 的事件监听
+   */
+  setupSocketListeners(socket) {
+    // 客户端请求开始监听
+    socket.on('start-watching', (data) => {
+      console.log(`📡 客户端 ${socket.id} 请求开始监听`)
+      this.startWatcher()
+      socket.emit('watching-started', { message: '已开始监听文件变化' })
+    })
+
+    // 客户端请求停止监听
+    socket.on('stop-watching', (data) => {
+      console.log(`📡 客户端 ${socket.id} 请求停止监听`)
+      // 检查是否还有其他客户端
+      if (this.clients.size <= 1) {
+        this.stopWatcher()
+        socket.emit('watching-stopped', { message: '已停止监听文件变化' })
+      }
+    })
+
+    // 客户端刷新请求
+    socket.on('refresh-files', (data) => {
+      const dirPath = data.path || '/'
+      console.log(`🔄 客户端 ${socket.id} 请求刷新: ${dirPath}`)
+      
+      // 广播刷新事件到所有客户端（包括请求者）
+      this.io.emit('files-changed', {
+        type: 'refresh',
+        path: dirPath,
+        timestamp: new Date().toISOString()
+      })
+    })
+
+    // 获取客户端列表
+    socket.on('get-clients', () => {
+      const clientCount = this.clients.size
+      socket.emit('clients-info', {
+        count: clientCount,
+        clients: Array.from(this.clients.values())
+      })
+    })
+
+    // 获取设备列表
+    socket.on('get-devices', () => {
+      const devices = Array.from(this.devices.values()).map(device => ({
+        ...device,
+        connectedAt: new Date(device.connectedAt)
+      }))
+      socket.emit('devices-list', {
+        count: devices.length,
+        devices: devices,
+        timestamp: new Date().toISOString()
+      })
+    })
+
+    // 修改设备名称
+    socket.on('rename-device', (data) => {
+      const device = this.devices.get(socket.id)
+      if (device) {
+        device.name = data.name || device.name
+        this.broadcastDeviceList()
+        socket.emit('device-renamed', { success: true, name: device.name })
+      }
+    })
+  }
+
+  /**
+   * 启动文件系统监听
+   */
+  startWatcher() {
+    if (this.watcher) {
+      console.log('⚠️ 文件监听已启动，跳过重复启动')
+      return
+    }
+
+    console.log(`👁️ 启动文件系统监听: ${this.sharedPath}`)
+    
+    this.watcher = chokidar.watch(this.sharedPath, {
+      persistent: true,
+      ignored: /(^|[/\\])\.|node_modules/,
+      ignoreInitial: true,
+      awaitWriteFinish: {
+        stabilityThreshold: 300,
+        pollInterval: 100
+      }
+    })
+
+    // 文件添加
+    this.watcher.on('add', (filePath) => {
+      this.onFileChanged('add', filePath)
+    })
+
+    // 文件修改
+    this.watcher.on('change', (filePath) => {
+      this.onFileChanged('update', filePath)
+    })
+
+    // 文件删除
+    this.watcher.on('unlink', (filePath) => {
+      this.onFileChanged('delete', filePath)
+    })
+
+    // 目录添加
+    this.watcher.on('addDir', (dirPath) => {
+      this.onFileChanged('add-dir', dirPath)
+    })
+
+    // 目录删除
+    this.watcher.on('unlinkDir', (dirPath) => {
+      this.onFileChanged('delete-dir', dirPath)
+    })
+
+    // 监听错误
+    this.watcher.on('error', (error) => {
+      console.error('❌ 文件监听错误:', error)
+    })
+  }
+
+  /**
+   * 停止文件系统监听
+   */
+  stopWatcher() {
+    if (this.watcher) {
+      console.log('🛑 停止文件系统监听')
+      this.watcher.close()
+      this.watcher = null
+    }
+  }
+
+  /**
+   * 处理文件变化事件 - 防抖处理
+   */
+  onFileChanged(eventType, filePath) {
+    // 计算相对路径
+    const relativePath = path.relative(this.sharedPath, filePath)
+    
+    // 使用防抖以避免连续事件
+    const debounceKey = `${eventType}:${relativePath}`
+    
+    if (this.debounceTimers.has(debounceKey)) {
+      clearTimeout(this.debounceTimers.get(debounceKey))
+    }
+
+    const timer = setTimeout(() => {
+      console.log(`📢 文件变化 [${eventType}]: ${relativePath}`)
+      
+      const getDirectoryPath = (filePath) => {
+        const isDir = eventType === 'add-dir' || eventType === 'delete-dir'
+        if (isDir) {
+          return '/' + filePath.split(path.sep).filter(s => s).join('/')
+        } else {
+          return '/' + path.dirname(filePath).split(path.sep).filter(s => s).join('/')
+        }
+      }
+
+      const directoryPath = getDirectoryPath(relativePath)
+
+      // 广播事件到所有连接的客户端
+      this.io.emit('files-changed', {
+        type: eventType,
+        path: relativePath,
+        directory: directoryPath,
+        timestamp: new Date().toISOString()
+      })
+
+      this.debounceTimers.delete(debounceKey)
+    }, 100)
+
+    this.debounceTimers.set(debounceKey, timer)
+  }
+
+  /**
+   * 获取连接的客户端数量
+   */
+  getClientCount() {
+    return this.clients.size
+  }
+
+  /**
+   * 广播消息到所有客户端
+   */
+  broadcast(event, data) {
+    this.io.emit(event, {
+      ...data,
+      timestamp: new Date().toISOString()
+    })
+  }
+
+  /**
+   * 广播设备列表更新
+   */
+  broadcastDeviceList() {
+    const devices = Array.from(this.devices.values()).map(device => ({
+      ...device,
+      connectedAtTime: typeof device.connectedAt === 'string' 
+        ? new Date(device.connectedAt).getTime()
+        : device.connectedAt.getTime()
+    }))
+    
+    this.io.emit('device-list-updated', {
+      devices: devices,
+      timestamp: new Date().toISOString()
+    })
+  }
+
+  /**
+   * 识别设备名称
+   */
+  getDeviceName(userAgent) {
+    if (!userAgent) return '未知设备'
+
+    const ua = userAgent.toLowerCase()
+
+    // 识别操作系统和浏览器
+    if (ua.includes('windows')) {
+      if (ua.includes('chrome')) return '💻 Windows (Chrome)'
+      if (ua.includes('firefox')) return '💻 Windows (Firefox)'
+      if (ua.includes('edge')) return '💻 Windows (Edge)'
+      return '💻 Windows'
+    } else if (ua.includes('mac')) {
+      if (ua.includes('chrome')) return '🍎 macOS (Chrome)'
+      if (ua.includes('firefox')) return '🍎 macOS (Firefox)'
+      if (ua.includes('safari')) return '🍎 macOS (Safari)'
+      return '🍎 macOS'
+    } else if (ua.includes('android')) {
+      if (ua.includes('chrome')) return '📱 Android (Chrome)'
+      return '📱 Android'
+    } else if (ua.includes('iphone') || ua.includes('ipad')) {
+      if (ua.includes('safari')) return '📱 iOS (Safari)'
+      if (ua.includes('chrome')) return '📱 iOS (Chrome)'
+      return '📱 iOS'
+    } else if (ua.includes('linux')) {
+      return '🐧 Linux'
+    }
+
+    return '🔧 其他设备'
+  }
+}
+
+export default WebSocketManager

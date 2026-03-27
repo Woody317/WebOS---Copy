@@ -1,0 +1,255 @@
+import axios from 'axios'
+
+// 确定 API 基础 URL
+// 智能检测：自动使用当前主机的 API 地址
+function getAPIBase() {
+  if (import.meta.env.DEV) {
+    // 开发环境：使用当前主机 + 3000 端口
+    // 这样手机访问 192.168.1.100:5173 时，会连接 192.168.1.100:3000
+    const host = window.location.hostname
+    const host_with_port = host === 'localhost' ? 'localhost:3000' : `${host}:3000`
+    return `http://${host_with_port}/api`
+  } else {
+    // 生产环境：使用相对路径（由 Electron 或服务器同时提供前后端）
+    return '/api'
+  }
+}
+
+const API_BASE = getAPIBase()
+
+console.log('🌐 API Base URL:', API_BASE)
+
+// 获取存储的 token
+function getToken() {
+  return localStorage.getItem('webos_token')
+}
+
+// 设置 token
+function setToken(token) {
+  if (token) {
+    localStorage.setItem('webos_token', token)
+  } else {
+    localStorage.removeItem('webos_token')
+  }
+}
+
+// 清除 token
+function clearToken() {
+  localStorage.removeItem('webos_token')
+  localStorage.removeItem('webos_remember_device')
+}
+
+// 创建 axios 实例
+const apiClient = axios.create({
+  baseURL: API_BASE,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
+
+// 请求拦截器 - 添加 token
+apiClient.interceptors.request.use(
+  config => {
+    const token = getToken()
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  error => {
+    return Promise.reject(error)
+  }
+)
+
+// 响应拦截器
+apiClient.interceptors.response.use(
+  response => response,
+  error => {
+    // 如果是 401 未授权，清除 token 并刷新页面（返回登录）
+    if (error.response && error.response.status === 401) {
+      console.error('❌ 认证失败，请重新登录')
+      clearToken()
+      // 触发登出事件
+      window.dispatchEvent(new CustomEvent('logout', { detail: '会话已过期' }))
+    }
+    console.error('API 错误:', error.message)
+    throw error
+  }
+)
+
+/**
+ * 认证 API 客户端
+ */
+export const authAPI = {
+  /**
+   * 登录
+   */
+  login(password, deviceName = 'Unknown') {
+    return apiClient.post('/auth/login', { password, deviceName })
+  },
+
+  /**
+   * 验证 token
+   */
+  verifyToken() {
+    return apiClient.post('/auth/verify')
+  },
+
+  /**
+   * 修改密码
+   */
+  changePassword(oldPassword, newPassword, confirmPassword) {
+    return apiClient.post('/auth/change-password', {
+      oldPassword,
+      newPassword,
+      confirmPassword
+    })
+  },
+
+  /**
+   * 获取登出信息
+   */
+  logout() {
+    return apiClient.post('/auth/logout')
+  },
+
+  /**
+   * 获取二维码
+   */
+  getQRCode(baseUrl) {
+    return apiClient.get('/auth/qrcode', { params: { baseUrl } })
+  }
+}
+
+/**
+ * 文件 API 客户端
+ */
+export const fileAPI = {
+  /**
+   * 列出目录内容
+   */
+  listDirectory(path = '/') {
+    return apiClient.get('/files/list', { params: { path } })
+  },
+
+  /**
+   * 读取文件内容
+   */
+  readFile(path) {
+    return apiClient.get('/files/read', { params: { path } })
+  },
+
+  /**
+   * 写入/保存文件
+   */
+  writeFile(path, content) {
+    return apiClient.post('/files/write', { path, content })
+  },
+
+  /**
+   * 上传文件
+   */
+  uploadFile(path, file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('path', path)
+    
+    return apiClient.post('/files/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
+  /**
+   * 创建文件夹
+   */
+  createDirectory(path, name) {
+    return apiClient.post('/files/mkdir', { path, name })
+  },
+
+  /**
+   * 删除文件或文件夹
+   */
+  deleteItem(path) {
+    return apiClient.delete('/files/delete', { data: { path } })
+  },
+
+  /**
+   * 下载文件
+   */
+  downloadFile(path) {
+    return `${API_BASE}/files/download?path=${encodeURIComponent(path)}`
+  },
+
+  /**
+   * 获取文件/文件夹统计信息
+   */
+  getStats(path = '/') {
+    return apiClient.get('/files/stats', { params: { path } })
+  },
+
+  /**
+   * 监听文件变化 (Server-Sent Events)
+   */
+  watchFiles(callback, onError) {
+    const eventSource = new EventSource(`${API_BASE}/files/watch`)
+    
+    eventSource.addEventListener('message', (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        callback(data)
+      } catch (error) {
+        console.error('解析文件变化消息失败:', error)
+      }
+    })
+
+    eventSource.addEventListener('error', (error) => {
+      console.error('文件监听连接错误:', error)
+      if (onError) onError(error)
+      eventSource.close()
+    })
+
+    // 返回关闭函数
+    return () => eventSource.close()
+  }
+}
+
+/**
+ * 搜索 API
+ */
+export const searchAPI = {
+  async search(query, limit = 50) {
+    const response = await request.get(`/api/search`, {
+      params: {
+        q: query,
+        limit
+      }
+    })
+    return response
+  }
+}
+
+/**
+ * 服务器信息 API
+ */
+export const serverAPI = {
+  /**
+   * 获取服务器信息
+   */
+  getInfo() {
+    return apiClient.get('/server-info')
+  }
+}
+
+// 导出 token 管理函数
+export { getToken, setToken, clearToken }
+
+export default {
+  fileAPI,
+  authAPI,
+  serverAPI,
+  getToken,
+  setToken,
+  clearToken,
+  client: apiClient
+}

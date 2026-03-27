@@ -1,0 +1,227 @@
+import express from 'express'
+import multer from 'multer'
+import path from 'path'
+import FileManager from '../lib/fileManager.js'
+
+const router = express.Router()
+let fileManager = null
+
+// 动态初始化文件管理器
+export default (sharedPath) => {
+  fileManager = new FileManager(sharedPath)
+
+  // 配置 multer
+  const storage = multer.memoryStorage()
+  const upload = multer({ 
+    storage,
+    limits: { fileSize: 500 * 1024 * 1024 } // 500MB 限制
+  })
+
+  /**
+   * 获取目录内容
+   * GET /api/files/list?path=/
+   */
+  router.get('/list', async (req, res, next) => {
+    try {
+      const dirPath = req.query.path || '/'
+      console.log(`[LIST] 📂 列出目录: ${dirPath}`)
+      const result = await fileManager.listDirectory(dirPath)
+      console.log(`[LIST] ✅ 成功: 找到 ${result.files.length} 项`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[LIST] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 读取文件内容
+   * GET /api/files/read?path=/file.txt
+   */
+  router.get('/read', async (req, res, next) => {
+    try {
+      const filePath = req.query.path
+      if (!filePath) {
+        return res.status(400).json({ error: '缺少 path 参数' })
+      }
+      console.log(`[READ] 📖 读取文件: ${filePath}`)
+      const result = await fileManager.readFile(filePath)
+      console.log(`[READ] ✅ 成功: 读取 ${result.content.length} 字符`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[READ] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 写入/保存文件
+   * POST /api/files/write
+   */
+  router.post('/write', async (req, res, next) => {
+    try {
+      const { path: filePath, content } = req.body
+      if (!filePath || content === undefined) {
+        return res.status(400).json({ error: '缺少 path 或 content 参数' })
+      }
+      console.log(`[WRITE] 💾 保存文件: ${filePath} (${content.length} 字符)`)
+      const result = await fileManager.writeFile(filePath, content)
+      console.log(`[WRITE] ✅ 成功`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[WRITE] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 上传文件
+   * POST /api/files/upload
+   */
+  router.post('/upload', upload.single('file'), async (req, res, next) => {
+    try {
+      if (!req.file) {
+        console.error('[UPLOAD] ❌ 错误：没有接收到文件')
+        return res.status(400).json({ error: '未找到上传的文件' })
+      }
+
+      const dirPath = req.body.path || '/'
+      const fileSizeMB = (req.file.size / 1024 / 1024).toFixed(2)
+      console.log(`[UPLOAD] 📤 上传開始: ${req.file.originalname}`)
+      console.log(`[UPLOAD]   大小: ${fileSizeMB}MB`)
+      console.log(`[UPLOAD]   目录: ${dirPath}`)
+      
+      const result = await fileManager.uploadFile(
+        dirPath,
+        req.file.originalname,
+        req.file.buffer
+      )
+      console.log(`[UPLOAD] ✅ 成功: ${req.file.originalname}`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[UPLOAD] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 创建文件夹
+   * POST /api/files/mkdir
+   */
+  router.post('/mkdir', async (req, res, next) => {
+    try {
+      const { path: dirPath, name } = req.body
+      if (!name) {
+        return res.status(400).json({ error: '缺少 name 参数' })
+      }
+      console.log(`[MKDIR] 📁 创建文件夹: ${name}`)
+      console.log(`[MKDIR]   位置: ${dirPath || '/'}`)
+      
+      const result = await fileManager.createDirectory(dirPath || '/', name)
+      console.log(`[MKDIR] ✅ 成功`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[MKDIR] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 删除文件或文件夹
+   * DELETE /api/files/delete
+   */
+  router.delete('/delete', async (req, res, next) => {
+    try {
+      const { path: itemPath } = req.body
+      if (!itemPath) {
+        return res.status(400).json({ error: '缺少 path 参数' })
+      }
+      const itemName = itemPath.split('/').pop() || itemPath
+      console.log(`[DELETE] 🗑️ 删除项目: ${itemName}`)
+      console.log(`[DELETE]   路径: ${itemPath}`)
+      
+      const result = await fileManager.deleteItem(itemPath)
+      console.log(`[DELETE] ✅ 成功`)
+      res.json(result)
+    } catch (error) {
+      console.error(`[DELETE] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 下载文件
+   * GET /api/files/download?path=/file.txt
+   */
+  router.get('/download', async (req, res, next) => {
+    try {
+      const filePath = req.query.path
+      if (!filePath) {
+        return res.status(400).json({ error: '缺少 path 参数' })
+      }
+      const fileName = path.basename(filePath)
+      console.log(`[DOWNLOAD] ⬇️ 下载文件: ${fileName}`)
+      console.log(`[DOWNLOAD]   路径: ${filePath}`)
+
+      const fullPath = fileManager.getFullPath(filePath)
+      
+      console.log(`[DOWNLOAD] ✅ 开始下载`)
+      res.download(fullPath, fileName, (err) => {
+        if (err) {
+          console.error(`[DOWNLOAD] ❌ 错误: ${err.message}`)
+        } else {
+          console.log(`[DOWNLOAD] ✅ 下载完成: ${fileName}`)
+        }
+      })
+    } catch (error) {
+      console.error(`[DOWNLOAD] ❌ 错误: ${error.message}`)
+      next(error)
+    }
+  })
+
+  /**
+   * 获取文件/文件夹统计信息
+   * GET /api/files/stats?path=/
+   */
+  router.get('/stats', async (req, res, next) => {
+    try {
+      const itemPath = req.query.path || '/'
+      const result = await fileManager.getStats(itemPath)
+      res.json(result)
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  /**
+   * 文件变化监听（SSE）
+   * GET /api/files/watch
+   */
+  router.get('/watch', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream')
+    res.setHeader('Cache-Control', 'no-cache')
+    res.setHeader('Connection', 'keep-alive')
+
+    // 订阅文件变化
+    const watcherId = fileManager.onFileChange((change) => {
+      res.write(`data: ${JSON.stringify(change)}\n\n`)
+    })
+
+    // 客户端断开连接时清理
+    req.on('close', () => {
+      fileManager.offFileChange(watcherId)
+      res.end()
+    })
+
+    // 心跳检测
+    const interval = setInterval(() => {
+      res.write(': heartbeat\n\n')
+    }, 30000)
+
+    req.on('close', () => {
+      clearInterval(interval)
+    })
+  })
+
+  return router
+}
