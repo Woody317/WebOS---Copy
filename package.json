@@ -25,8 +25,11 @@
     "fs-extra": "^11.3.4",
     "jsonwebtoken": "^9.0.3",
     "multer": "^1.4.5-lts.1",
+    "pinia": "^3.0.4",
+    "qrcode": "^1.5.4",
     "socket.io": "^4.8.0",
     "socket.io-client": "^4.8.0",
+    "ua-parser-js": "^2.0.9",
     "uuid": "^9.0.1",
     "vue": "^3.5.30",
     "ws": "^8.17.1"
@@ -36,6 +39,7 @@
     "concurrently": "^8.2.0",
     "electron": "^26.0.0",
     "electron-builder": "^24.4.0",
+    "terser": "^5.46.1",
     "vite": "^4.4.9",
     "wait-on": "^7.0.1"
   },

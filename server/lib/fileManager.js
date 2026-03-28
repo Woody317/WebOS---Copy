@@ -146,12 +146,33 @@ class FileManager {
         throw new Error('文件不存在')
       }
 
-      const content = fs.readFileSync(fullPath, 'utf-8')
-      return {
-        path: filePath,
-        content,
-        size: content.length,
-        encoding: 'utf-8'
+      // 检查文件是否是文本文件
+      const isTextFile = (path) => {
+        const textExts = ['.txt', '.md', '.json', '.js', '.ts', '.html', '.css', '.py', '.java', '.c', '.cpp', '.sql', '.xml', '.yaml', '.yml', '.sh', '.bash', '.log']
+        const ext = path.substring(path.lastIndexOf('.')).toLowerCase()
+        return textExts.includes(ext)
+      }
+
+      let content
+      if (isTextFile(fullPath)) {
+        // 文本文件：使用UTF-8编码
+        content = fs.readFileSync(fullPath, 'utf-8')
+        return {
+          path: filePath,
+          content,
+          size: Buffer.byteLength(content, 'utf-8'),
+          encoding: 'utf-8'
+        }
+      } else {
+        // 二进制文件：返回Base64编码
+        const buffer = fs.readFileSync(fullPath)
+        const base64Content = buffer.toString('base64')
+        return {
+          path: filePath,
+          content: base64Content,
+          size: buffer.length,
+          encoding: 'base64'
+        }
       }
     } catch (error) {
       throw new Error(`读取文件失败: ${error.message}`)

@@ -24,8 +24,8 @@ class AuthManager {
    */
   initConfig() {
     try {
-      if (!fs.existsSync(CONFIG_DIR)) {
-        fs.ensureDirSync(CONFIG_DIR)
+if (!fs.existsSync(CONFIG_DIR)) {
+        fs.mkdirSync(CONFIG_DIR, { recursive: true })
       }
 
       if (!fs.existsSync(CONFIG_FILE)) {

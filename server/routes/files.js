@@ -2,6 +2,7 @@ import express from 'express'
 import multer from 'multer'
 import path from 'path'
 import FileManager from '../lib/fileManager.js'
+import { authenticate } from '../middleware/auth.js'
 
 const router = express.Router()
 let fileManager = null
@@ -66,6 +67,15 @@ export default (sharedPath) => {
       }
       console.log(`[WRITE] 💾 保存文件: ${filePath} (${content.length} 字符)`)
       const result = await fileManager.writeFile(filePath, content)
+      
+      // 发送 WebSocket 通知
+      const wsManager = req.app.locals.wsManager
+      if (wsManager) {
+        const fileName = filePath.split('/').pop() || filePath
+        const operatorDevice = req.user?.deviceName || '未知设备'
+        wsManager.sendFileNotification('modify', fileName, operatorDevice)
+      }
+      
       console.log(`[WRITE] ✅ 成功`)
       res.json(result)
     } catch (error) {
@@ -96,6 +106,14 @@ export default (sharedPath) => {
         req.file.originalname,
         req.file.buffer
       )
+      
+      // 发送 WebSocket 通知
+      const wsManager = req.app.locals.wsManager
+      if (wsManager) {
+        const operatorDevice = req.user?.deviceName || '未知设备'
+        wsManager.sendFileNotification('upload', req.file.originalname, operatorDevice)
+      }
+      
       console.log(`[UPLOAD] ✅ 成功: ${req.file.originalname}`)
       res.json(result)
     } catch (error) {
@@ -118,6 +136,14 @@ export default (sharedPath) => {
       console.log(`[MKDIR]   位置: ${dirPath || '/'}`)
       
       const result = await fileManager.createDirectory(dirPath || '/', name)
+      
+      // 发送 WebSocket 通知
+      const wsManager = req.app.locals.wsManager
+      if (wsManager) {
+        const operatorDevice = req.user?.deviceName || '未知设备'
+        wsManager.sendFileNotification('create', name, operatorDevice)
+      }
+      
       console.log(`[MKDIR] ✅ 成功`)
       res.json(result)
     } catch (error) {
@@ -141,6 +167,14 @@ export default (sharedPath) => {
       console.log(`[DELETE]   路径: ${itemPath}`)
       
       const result = await fileManager.deleteItem(itemPath)
+      
+      // 发送 WebSocket 通知
+      const wsManager = req.app.locals.wsManager
+      if (wsManager) {
+        const operatorDevice = req.user?.deviceName || '未知设备'
+        wsManager.sendFileNotification('delete', itemName, operatorDevice)
+      }
+      
       console.log(`[DELETE] ✅ 成功`)
       res.json(result)
     } catch (error) {
@@ -149,11 +183,11 @@ export default (sharedPath) => {
     }
   })
 
-  /**
-   * 下载文件
-   * GET /api/files/download?path=/file.txt
-   */
-  router.get('/download', async (req, res, next) => {
+/**
+ * 下载文件
+ * GET /api/files/download?path=/file.txt
+ */
+router.get('/download', authenticate, async (req, res, next) => {
     try {
       const filePath = req.query.path
       if (!filePath) {

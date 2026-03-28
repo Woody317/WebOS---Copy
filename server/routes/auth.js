@@ -1,12 +1,8 @@
-/**
- * 认证路由 - 处理登录、登出、密码修改等
- * server/routes/auth.js
- */
-
 import express from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import authManager from '../lib/auth.js'
 import { authenticate } from '../middleware/auth.js'
+import os from 'os'
 
 const router = express.Router()
 
@@ -188,6 +184,51 @@ router.post('/logout', authenticate, (req, res) => {
     })
   } catch (error) {
     console.error(`[AUTH] ❌ 登出错误:`, error.message)
+    res.status(500).json({ error: error.message })
+  }
+})
+
+/**
+ * GET /api/auth/access-urls
+ * 获取访问地址和二维码信息
+ */
+router.get('/access-urls', (req, res) => {
+  try {
+    // 获取本机IP地址
+    const interfaces = os.networkInterfaces()
+    let localIP = 'localhost'
+    
+    for (const name of Object.keys(interfaces)) {
+      for (const iface of interfaces[name]) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          localIP = iface.address
+          break
+        }
+      }
+    }
+
+    const protocol = req.protocol || 'http'
+    const port = process.env.PORT || 3000
+    const hostname = req.get('host') || `localhost:${port}`
+    
+    // 获取原始host（可能包含端口，如果是浏览器访问的话）
+    const hostParts = hostname.split(':')
+    const baseIP = hostParts[0]
+    
+    // 构造访问地址
+    const localUrl = `${protocol}://${baseIP}:5173` // 开发环境Vite端口
+    const lanUrl = `${protocol}://${localIP}:8080` // 可访问的局域网地址
+    
+    res.json({
+      success: true,
+      local: `${protocol}://${hostname}`,
+      lan: `${protocol}://${localIP}:${port}`,
+      ip: localIP,
+      port: port,
+      protocol: protocol
+    })
+  } catch (error) {
+    console.error(`[AUTH] ❌ 获取访问地址错误:`, error.message)
     res.status(500).json({ error: error.message })
   }
 })

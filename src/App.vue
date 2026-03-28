@@ -6,8 +6,130 @@
 
   <!-- 已登录状态 - 显示应用主界面 -->
   <div v-else class="app-container">
-    <!-- 通知系统 -->
     <NotificationSystem ref="notificationSystemRef" />
+
+    <!-- 顶部英雄区 + 控件 -->
+    <header class="hero">
+      <div class="hero-left">
+        <div class="logo-pill">WS</div>
+        <div>
+          <p class="eyebrow">WebOS Share</p>
+          <h1 class="headline">你的局域网工作台</h1>
+          <p class="subhead">即时同步 · 多设备 · 文件协作</p>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="pill" v-if="serverInfo">
+          🌐 {{ serverInfo.hostname }} | {{ actualAccessHost }}:{{ accessPort }}
+        </div>
+        <div class="hero-actions">
+          <button class="ghost" @click="selectFolder" v-if="isElectron">📂 选择文件夹</button>
+          <button class="solid" @click="handleLogout" title="登出账户">🚪 登出</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 顶部多标签栏 -->
+    <TabBar />
+
+    <div class="workspace">
+      <!-- 桌面磁贴 -->
+      <section v-if="activeTab?.type === 'desktop'" class="desktop">
+        <div class="tile-grid">
+          <button class="tile tile-primary" @click="openFilesTab">
+            <span class="tile-icon">📁</span>
+            <div class="tile-text">
+              <strong>文件浏览</strong>
+              <small>浏览、上传、删除</small>
+            </div>
+          </button>
+          <button class="tile" @click="openEditorTab()">
+            <span class="tile-icon">✏️</span>
+            <div class="tile-text">
+              <strong>文本编辑</strong>
+              <small>多文件并行编辑</small>
+            </div>
+          </button>
+          <button class="tile" @click="openSearchTab">
+            <span class="tile-icon">🔍</span>
+            <div class="tile-text">
+              <strong>文件搜索</strong>
+              <small>快速检索内容</small>
+            </div>
+          </button>
+          <button class="tile" @click="openDevicesTab">
+            <span class="tile-icon">🌐</span>
+            <div class="tile-text">
+              <strong>设备管理</strong>
+              <small>查看在线设备</small>
+            </div>
+          </button>
+          <button class="tile" @click="openSettingsTab">
+            <span class="tile-icon">⚙️</span>
+            <div class="tile-text">
+              <strong>系统设置</strong>
+              <small>路径与偏好</small>
+            </div>
+          </button>
+        </div>
+
+        <div v-if="isElectron && qrcodeUrl" class="qr-card">
+          <img :src="qrcodeUrl" alt="QR Code" class="qrcode-img">
+          <div class="qr-text">
+            <p class="qr-title">手机扫码即连</p>
+            <p class="qr-sub">同网段设备可直接打开</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 文件浏览 -->
+      <section v-else-if="activeTab?.type === 'files'" class="pane">
+        <FileExplorer 
+          :path="currentPath" 
+          @navigate="navigatePath"
+          @open-file="openFile"
+          @delete-item="deleteItem"
+          @preview-file="startFilePreview"
+        />
+      </section>
+
+      <!-- 搜索 -->
+      <section v-else-if="activeTab?.type === 'search'" class="pane">
+        <SearchPage 
+          @navigate="(p) => { navigatePath(p); openFilesTab(); }"
+          @open-file="openFile"
+          @preview-file="startFilePreview"
+        />
+      </section>
+
+      <!-- 设备管理 -->
+      <section v-else-if="activeTab?.type === 'devices'" class="pane">
+        <DeviceManager />
+      </section>
+
+      <!-- 设置 -->
+      <section v-else-if="activeTab?.type === 'settings'" class="pane">
+        <Settings 
+          :selected-path="selectedPath"
+          :is-electron="isElectron"
+          @change-path="changeFolder"
+        />
+      </section>
+
+      <!-- 编辑器 -->
+      <section v-else-if="activeTab?.type === 'editor'" class="pane">
+        <FileEditor 
+          v-if="currentEditorSession"
+          :file-path="currentEditorSession.filePath"
+          :file-content="currentEditorSession.content"
+          @save="saveFile"
+          @close="closeEditorTab"
+        />
+        <div class="empty-state" v-else>
+          <p>从文件浏览或搜索中打开一个文件即可编辑</p>
+        </div>
+      </section>
+    </div>
 
     <!-- 文件预览弹窗 -->
     <div v-if="previewFile" class="preview-modal">
@@ -19,109 +141,6 @@
       />
     </div>
 
-    <!-- 顶部导航栏 -->
-    <header class="app-header">
-      <div class="header-left">
-        <h1 class="app-title">📁 WebOS Share</h1>
-        <p class="subtitle">个人共享系统</p>
-      </div>
-      <div class="header-right">
-        <div class="server-info">
-          <span v-if="serverInfo">
-            🌐 {{ serverInfo.hostname }} | {{ serverInfo.ip }}:{{ serverInfo.port }}
-          </span>
-          <button class="btn-primary" @click="selectFolder" v-if="isElectron">
-            📂 选择文件夹
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- 二维码区域（仅在电脑端显示）-->
-    <div class="qrcode-section" v-if="isElectron && qrcodeUrl">
-      <div class="qrcode-container">
-        <img :src="qrcodeUrl" alt="QR Code" class="qrcode-img">
-        <p class="qrcode-tip">手机扫描即可访问</p>
-      </div>
-    </div>
-
-    <!-- 主内容区 -->
-    <div class="main-content">
-      <!-- 左侧边栏 -->
-      <aside class="sidebar">
-        <nav class="nav-menu">
-          <ul>
-            <li :class="{ active: currentView === 'files' }">
-              <a href="#" @click.prevent="currentView = 'files'">📄 文件浏览</a>
-            </li>
-            <li :class="{ active: currentView === 'search' }">
-              <a href="#" @click.prevent="currentView = 'search'">🔍 文件搜索</a>
-            </li>
-            <li :class="{ active: currentView === 'editor' }">
-              <a href="#" @click.prevent="currentView = 'editor'">✏️ 文本编辑</a>
-            </li>
-            <li :class="{ active: currentView === 'devices' }">
-              <a href="#" @click.prevent="currentView = 'devices'">🌐 设备管理</a>
-            </li>
-            <li :class="{ active: currentView === 'settings' }">
-              <a href="#" @click.prevent="currentView = 'settings'">⚙️ 设置</a>
-            </li>
-          </ul>
-        </nav>
-      </aside>
-
-      <!-- 右侧内容区 -->
-      <section class="content-area">
-        <!-- 文件浏览视图 -->
-        <div class="view" v-show="currentView === 'files'">
-          <FileExplorer 
-            :path="currentPath" 
-            @navigate="navigatePath"
-            @open-file="openFile"
-            @delete-item="deleteItem"
-            @preview-file="startFilePreview"
-          />
-        </div>
-
-        <!-- 文件搜索视图 -->
-        <div class="view" v-show="currentView === 'search'">
-          <SearchPage 
-            @navigate="navigatePath; currentView = 'files'"
-            @open-file="openFile"
-            @preview-file="startFilePreview"
-          />
-        </div>
-
-        <!-- 文本编辑视图 -->
-        <div class="view" v-show="currentView === 'editor'">
-          <FileEditor 
-            v-if="selectedFile"
-            :file-path="selectedFile"
-            :file-content="fileContent"
-            @save="saveFile"
-            @close="selectedFile = null"
-          />
-          <div class="empty-state" v-else>
-            <p>请从文件浏览器中选择一个文本文件进行编辑</p>
-          </div>
-        </div>
-
-        <!-- 设备管理视图 -->
-        <div class="view" v-show="currentView === 'devices'">
-          <DeviceManager />
-        </div>
-
-        <!-- 设置视图 -->
-        <div class="view" v-show="currentView === 'settings'">
-          <Settings 
-            :selected-path="selectedPath"
-            :is-electron="isElectron"
-            @change-path="changeFolder"
-          />
-        </div>
-      </section>
-    </div>
-
     <!-- 状态栏 -->
     <footer class="status-bar">
       <span>{{ statusMessage }}</span>
@@ -131,7 +150,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, reactive, watch, onBeforeUnmount } from 'vue'
 import LoginPage from './views/LoginPage.vue'
 import FileExplorer from './components/FileExplorer.vue'
 import FileEditor from './components/FileEditor.vue'
@@ -140,8 +159,11 @@ import NotificationSystem from './components/NotificationSystem.vue'
 import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
 import Settings from './components/Settings.vue'
+import TabBar from './components/TabBar.vue'
+import { useTabStore } from './stores/tabStore.js'
 import { fileAPI, serverAPI, authAPI, getToken, clearToken } from './api/client.js'
-import { setNotificationRef, notifySuccess, notifyError } from './api/notification.js'
+import { setNotificationRef, notifySuccess, notifyError, notify } from './api/notification.js'
+import { initWebSocket, disconnectWebSocket, startWatching } from './api/websocket.js'
 
 export default {
   components: {
@@ -152,14 +174,14 @@ export default {
     NotificationSystem,
     DeviceManager,
     SearchPage,
-    Settings
+    Settings,
+    TabBar
   },
   setup() {
+    const tabStore = useTabStore()
+
     const isLoggedIn = ref(false)
-    const currentView = ref('files')
     const currentPath = ref('/')
-    const selectedFile = ref(null)
-    const fileContent = ref('')
     const statusMessage = ref('就绪')
     const lastModified = ref(null)
     const serverInfo = ref(null)
@@ -168,48 +190,107 @@ export default {
     const qrcodeUrl = ref(null)
     const previewFile = ref(null)
     const notificationSystemRef = ref(null)
+    const editorSessions = reactive({})
+
+    const activeTab = computed(() => tabStore.activeTab)
+    const currentEditorSession = computed(() => {
+      const tab = activeTab.value
+      if (!tab || tab.type !== 'editor') return null
+      return editorSessions[tab.id] || (tab.meta?.filePath ? { filePath: tab.meta.filePath, content: '' } : null)
+    })
+
+    watch(
+      () => tabStore.tabs.map((t) => t.id),
+      (newIds, oldIds = []) => {
+        const removed = oldIds.filter((id) => !newIds.includes(id))
+        removed.forEach((id) => delete editorSessions[id])
+      }
+    )
+
+    const pickHost = () => {
+      const host = window.location.hostname
+      const preferredHost = import.meta.env.VITE_PREFERRED_LAN_IP || '192.168.1.195'
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+        return preferredHost
+      }
+      return host
+    }
+
+    const handleFilesChanged = (event) => {
+      const data = event.detail
+      if (!data) return
+      const map = {
+        add: { title: '📂 新文件', msg: `已添加: ${data.path}` },
+        'add-dir': { title: '📁 新目录', msg: `已创建: ${data.path}` },
+        unlink: { title: '🗑️ 文件删除', msg: `已删除: ${data.path}` },
+        'delete-dir': { title: '🗑️ 目录删除', msg: `已删除: ${data.path}` },
+        change: { title: '✏️ 文件更新', msg: `已修改: ${data.path}` }
+      }
+      const payload = map[data.type]
+      if (payload) {
+        notifySuccess(payload.title, payload.msg)
+      }
+    }
+
+    const handleWsNotification = (event) => {
+      const data = event.detail || {}
+      const typeMap = {
+        'device-connected': 'success',
+        'device-disconnected': 'warning',
+        'file-uploaded': 'success',
+        'file-deleted': 'warning',
+        'file-modified': 'info',
+        'folder-created': 'info'
+      }
+      const level = typeMap[data.type] || 'info'
+      notify({
+        title: data.title || '通知',
+        message: data.message || '',
+        type: level,
+        duration: 4500
+      })
+    }
 
     onMounted(async () => {
-      // 初始化通知系统
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
-        console.log('✅ 通知系统已初始化')
       }
-      // 检查是否已登录
+
       const token = getToken()
       if (token) {
         try {
-          // 验证 token 是否有效
           await authAPI.verifyToken()
           isLoggedIn.value = true
-          console.log('✅ Token 验证成功，已登录')
         } catch (error) {
-          console.error('❌ Token 验证失败:', error.message)
           clearToken()
           isLoggedIn.value = false
           return
         }
       }
 
-      // 只在登录后才加载服务器信息
       if (!isLoggedIn.value) return
 
-      // 检查是否在 Electron 环境
       isElectron.value = !!window.electron
-      
+
       if (isElectron.value) {
         try {
           serverInfo.value = await window.electron.getServerInfo()
           selectedPath.value = await window.electron.getSelectedPath()
-          
-          // 生成二维码
-          const url = `http://${serverInfo.value.ip}:${serverInfo.value.port}`
-          qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`
+
+          const actualHost = pickHost()
+          const port = import.meta.env.DEV ? 5173 : serverInfo.value?.port || 3000
+          const baseUrl = `http://${actualHost}:${port}`
+
+          try {
+            const res = await authAPI.getQRCode(baseUrl)
+            qrcodeUrl.value = res.data.qrCodeUrl
+          } catch (qrError) {
+            qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(baseUrl)}`
+          }
         } catch (error) {
           console.error('获取服务器信息失败:', error)
         }
       } else {
-        // Web 环境
         try {
           const res = await serverAPI.getInfo()
           serverInfo.value = res.data
@@ -218,11 +299,25 @@ export default {
         }
       }
 
-      // 监听登出事件
-      window.addEventListener('logout', (event) => {
-        console.log('⚠️', event.detail)
+      try {
+        initWebSocket()
+        startWatching()
+      } catch (error) {
+        console.warn('⚠️ WebSocket 初始化失败:', error.message)
+      }
+
+      window.addEventListener('files-changed', handleFilesChanged)
+      window.addEventListener('ws-notification', handleWsNotification)
+
+      window.addEventListener('logout', () => {
         isLoggedIn.value = false
+        disconnectWebSocket()
       })
+    })
+
+    onBeforeUnmount(() => {
+      window.removeEventListener('files-changed', handleFilesChanged)
+      window.removeEventListener('ws-notification', handleWsNotification)
     })
 
     const selectFolder = async () => {
@@ -235,33 +330,58 @@ export default {
       currentPath.value = path
     }
 
+    const openFilesTab = () => {
+      tabStore.openFileTab('文件浏览')
+    }
+
+    const openSearchTab = () => {
+      tabStore.openSearchTab('搜索')
+    }
+
+    const openDevicesTab = () => {
+      tabStore.openDeviceTab('设备管理')
+    }
+
+    const openSettingsTab = () => {
+      tabStore.openSettingsTab('系统设置')
+    }
+
+    const openEditorTab = (filePath = '', name = '新编辑器') => {
+      const tabId = tabStore.openEditorTab(filePath, name)
+      if (!editorSessions[tabId]) {
+        editorSessions[tabId] = { filePath, content: '' }
+      }
+    }
+
     const openFile = async (filePath) => {
       try {
-        console.log(`📖 打开文件: ${filePath}`)
         const res = await fileAPI.readFile(filePath)
-        selectedFile.value = filePath
-        fileContent.value = res.data.content
-        currentView.value = 'editor'
+        const tabId = tabStore.openEditorTab(filePath)
+        editorSessions[tabId] = { filePath, content: res.data.content }
+        tabStore.activateTab(tabId)
         statusMessage.value = `✅ 已打开: ${filePath}`
-        console.log(`✅ 文件成功打开: ${filePath}`)
       } catch (error) {
-        console.error(`❌ 打开文件失败: ${filePath}`, error)
         statusMessage.value = `❌ 打开文件失败: ${error.message}`
-        alert(`❌ 无法打开文件: ${error.message}`)
+        notifyError('打开文件失败', error.message)
       }
     }
 
     const saveFile = async (content) => {
+      const tab = activeTab.value
+      if (!tab || tab.type !== 'editor') return
+      const session = editorSessions[tab.id]
+      const targetPath = session?.filePath
+      if (!targetPath) {
+        notifyError('保存失败', '未指定文件路径')
+        return
+      }
       try {
-        console.log(`💾 保存文件: ${selectedFile.value}`)
-        const res = await fileAPI.writeFile(selectedFile.value, content)
-        fileContent.value = content
-        statusMessage.value = `✅ 已保存: ${selectedFile.value}`
+        await fileAPI.writeFile(targetPath, content)
+        editorSessions[tab.id] = { ...session, content }
+        statusMessage.value = `✅ 已保存: ${targetPath}`
         lastModified.value = new Date().toLocaleTimeString()
-        console.log(`✅ 文件保存成功: ${selectedFile.value}`)
-        notifySuccess('保存成功', `文件已保存到 ${selectedFile.value}`)
+        notifySuccess('保存成功', `文件已保存到 ${targetPath}`)
       } catch (error) {
-        console.error(`❌ 保存文件失败: ${selectedFile.value}`, error)
         statusMessage.value = `❌ 保存文件失败: ${error.message}`
         notifyError('保存失败', error.message)
       }
@@ -271,18 +391,12 @@ export default {
       const itemName = path.split('/').pop() || path
       if (confirm(`确定要删除 "${itemName}" 吗？`)) {
         try {
-          console.log(`🗑️ 开始删除: ${path}`)
           await fileAPI.deleteItem(path)
-          console.log(`✅ 删除成功: ${path}`)
           statusMessage.value = `✅ 已删除: ${path}`
           lastModified.value = new Date().toLocaleTimeString()
           notifySuccess('删除成功', `"${itemName}" 已删除`)
-          // 刷新当前目录 - 延迟确保服务器已处理
-          setTimeout(() => {
-            navigatePath(currentPath.value)
-          }, 300)
+          setTimeout(() => navigatePath(currentPath.value), 300)
         } catch (error) {
-          console.error(`❌ 删除失败: ${path}`, error)
           statusMessage.value = `❌ 删除失败: ${error.message}`
           notifyError('删除失败', error.message)
         }
@@ -296,23 +410,14 @@ export default {
       selectedPath.value = newPath
     }
 
-    /**
-     * 开始预览文件
-     */
     const startFilePreview = (fileData) => {
       previewFile.value = fileData
     }
 
-    /**
-     * 关闭预览
-     */
     const closeFilePreview = () => {
       previewFile.value = null
     }
 
-    /**
-     * 格式化文件大小
-     */
     const formatFileSize = (bytes) => {
       if (bytes === 0) return '0 B'
       const k = 1024
@@ -321,26 +426,44 @@ export default {
       return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
     }
 
-    /**
-     * 处理登录成功
-     */
-    const handleLogin = async (token) => {
+    const handleLogin = async () => {
       isLoggedIn.value = true
-      console.log('🎉 登录成功，正在加载应用...')
-      
-      // 刷新页面以重新加载应用
       setTimeout(() => {
         window.location.reload()
       }, 500)
     }
 
+    const handleLogout = async () => {
+      try {
+        await authAPI.logout()
+      } catch (error) {
+        console.warn('登出接口调用失败', error.message)
+      } finally {
+        clearToken()
+        isLoggedIn.value = false
+        currentPath.value = '/'
+        tabStore.activateTab('desktop')
+      }
+    }
+
+    const closeEditorTab = () => {
+      const tab = activeTab.value
+      if (tab?.type === 'editor') {
+        delete editorSessions[tab.id]
+        tabStore.closeTab(tab.id)
+      }
+    }
+
+    const accessPort = computed(() => {
+      return import.meta.env.DEV ? 5173 : serverInfo.value?.port || 3000
+    })
+
+    const actualAccessHost = computed(() => pickHost())
+
     return {
+      // state
       isLoggedIn,
-      handleLogin,
-      currentView,
       currentPath,
-      selectedFile,
-      fileContent,
       statusMessage,
       lastModified,
       serverInfo,
@@ -349,15 +472,28 @@ export default {
       qrcodeUrl,
       previewFile,
       notificationSystemRef,
+      activeTab,
+      currentEditorSession,
+      // actions
       selectFolder,
       navigatePath,
+      openFilesTab,
+      openSearchTab,
+      openDevicesTab,
+      openSettingsTab,
+      openEditorTab,
       openFile,
       saveFile,
       deleteItem,
       changeFolder,
       startFilePreview,
       closeFilePreview,
-      formatFileSize
+      formatFileSize,
+      handleLogin,
+      handleLogout,
+      closeEditorTab,
+      accessPort,
+      actualAccessHost
     }
   }
 }
@@ -367,171 +503,234 @@ export default {
 .app-container {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background-color: #f5f5f5;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 20%, rgba(0, 120, 215, 0.08), transparent 35%),
+    radial-gradient(circle at 80% 0%, rgba(118, 75, 162, 0.12), transparent 32%),
+    var(--background);
+  color: var(--text-color);
+  padding: 12px 12px 0;
+  gap: 10px;
 }
 
-/* 预览弹窗 */
-.preview-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.9);
-  z-index: 9999;
+.hero {
   display: flex;
   align-items: center;
-  justify-content: center;
-}
-
-.app-header {
-  display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 16px 24px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: linear-gradient(135deg, #0063b1 0%, #0099e5 35%, #764ba2 100%);
+  color: #fff;
+  border-radius: 14px;
+  padding: 16px 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }
 
-.header-left {
+.hero-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
-.app-title {
+.logo-pill {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.eyebrow {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 12px;
+  opacity: 0.85;
 }
 
-.subtitle {
+.headline {
+  margin: 2px 0 4px;
+  font-size: 22px;
+  letter-spacing: 0.2px;
+}
+
+.subhead {
   margin: 0;
-  font-size: 12px;
-  opacity: 0.9;
+  opacity: 0.88;
+  font-size: 13px;
 }
 
-.header-right {
+.hero-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
-.server-info {
-  font-size: 12px;
-  opacity: 0.9;
+.pill {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  font-size: 13px;
+  backdrop-filter: blur(6px);
 }
 
-.btn-primary {
-  padding: 8px 16px;
-  background-color: rgba(255, 255, 255, 0.3);
-  border: 1px solid white;
-  border-radius: 4px;
-  color: white;
-  cursor: pointer;
-  font-size: 12px;
-  transition: all 0.3s ease;
-}
-
-.btn-primary:hover {
-  background-color: rgba(255, 255, 255, 0.5);
-}
-
-.qrcode-section {
+.hero-actions {
   display: flex;
-  justify-content: center;
-  padding: 16px;
-  background-color: white;
-  border-bottom: 1px solid #ddd;
-}
-
-.qrcode-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 8px;
 }
 
-.qrcode-img {
-  width: 160px;
-  height: 160px;
-  border: 2px solid #667eea;
-  border-radius: 4px;
-  padding: 8px;
+.hero-actions button {
+  border: none;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.qrcode-tip {
-  margin: 0;
-  font-size: 12px;
-  color: #666;
+.hero-actions button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.18);
 }
 
-.main-content {
-  display: flex;
+.hero-actions .ghost {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.hero-actions .solid {
+  background: #ffd166;
+  color: #1b1b1b;
+}
+
+.workspace {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px 10px;
+}
+
+.desktop {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  position: relative;
+  border: none;
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--tile-background);
+  color: var(--text-color);
+  text-align: left;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
   overflow: hidden;
-}
-
-.sidebar {
-  width: 200px;
-  background-color: #fff;
-  border-right: 1px solid #ddd;
-  overflow-y: auto;
-}
-
-.nav-menu ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.nav-menu li {
-  border-bottom: 1px solid #eee;
-}
-
-.nav-menu a {
-  display: block;
-  padding: 12px 16px;
-  color: #333;
-  text-decoration: none;
-  transition: all 0.3s ease;
   cursor: pointer;
 }
 
-.nav-menu a:hover {
-  background-color: #f0f0f0;
-  color: #667eea;
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), transparent 55%);
+  pointer-events: none;
 }
 
-.nav-menu li.active a {
-  background-color: #e8eaf6;
-  color: #667eea;
-  font-weight: 500;
-  border-left: 3px solid #667eea;
-  padding-left: 13px;
+.tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.18);
+  background: var(--tile-hover-background);
 }
 
-.content-area {
-  flex: 1;
-  overflow: auto;
-  background-color: white;
+.tile-primary {
+  background: linear-gradient(135deg, #0083ff, #00c9ff);
+  color: #fff;
 }
 
-.view {
-  padding: 0;
+.tile-icon {
+  font-size: 22px;
+  margin-bottom: 8px;
+  display: inline-flex;
+}
+
+.tile-text strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.tile-text small {
+  opacity: 0.72;
+  font-size: 12px;
+}
+
+.qr-card {
+  background: var(--tab-active-background);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.qrcode-img {
+  width: 140px;
+  height: 140px;
+  border-radius: 10px;
+  border: 2px solid var(--accent-color);
+  padding: 6px;
+  background: var(--background);
+}
+
+.qr-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qr-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.qr-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pane {
+  background: var(--tab-active-background);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px;
+  height: calc(100vh - 210px);
+  overflow: hidden;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
+}
+
+.pane > * {
   height: 100%;
-  overflow: auto;
 }
 
 .empty-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  place-items: center;
   height: 100%;
-  color: #999;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -539,56 +738,46 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 16px;
-  background-color: #f9f9f9;
-  border-top: 1px solid #ddd;
+  padding: 8px 12px;
+  background: var(--tab-inactive-background);
+  border: 1px solid var(--border-color);
+  border-radius: 10px 10px 0 0;
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
+  margin-top: auto;
 }
 
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .app-header {
+.preview-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.88);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+@media (max-width: 1024px) {
+  .desktop {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero {
     flex-direction: column;
-    gap: 12px;
+    align-items: flex-start;
+    gap: 10px;
   }
 
-  .header-left {
+  .hero-right {
     width: 100%;
   }
 
-  .header-right {
-    width: 100%;
-    flex-direction: column;
-  }
-
-  .qrcode-section {
-    display: none;
-  }
-
-  .main-content {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid #ddd;
-    max-height: 60px;
-  }
-
-  .nav-menu ul {
-    display: flex;
-    flex-direction: row;
-  }
-
-  .nav-menu li {
-    border-bottom: none;
-    border-right: 1px solid #eee;
-  }
-
-  .nav-menu a {
-    white-space: nowrap;
+  .pane {
+    height: auto;
+    min-height: 60vh;
   }
 }
 </style>

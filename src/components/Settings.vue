@@ -56,6 +56,113 @@
         </div>
       </div>
 
+      <!-- 安全设置 - 密码修改 -->
+      <div class="settings-section">
+        <h3>🔐 安全设置</h3>
+        <div class="security-content">
+          <div class="setting-item">
+            <button @click="showChangePasswordDialog = true" class="btn-security">
+              🔑 修改密码
+            </button>
+            <p class="hint">定期修改密码以保护您的账户安全</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 密码修改对话框 -->
+      <div v-if="showChangePasswordDialog" class="modal-overlay" @click.self="closePasswordDialog">
+        <div class="modal-dialog">
+          <div class="modal-header">
+            <h3>🔑 修改密码</h3>
+            <button class="modal-close" @click="closePasswordDialog">✕</button>
+          </div>
+          
+          <div class="modal-body">
+            <!-- 原密码 -->
+            <div class="form-group">
+              <label for="oldPassword">当前密码</label>
+              <div class="password-input-group">
+                <input
+                  :type="showOldPassword ? 'text' : 'password'"
+                  id="oldPassword"
+                  v-model="passwordForm.oldPassword"
+                  placeholder="请输入当前密码"
+                />
+                <button
+                  type="button"
+                  class="toggle-password"
+                  @click="showOldPassword = !showOldPassword"
+                  :title="showOldPassword ? '隐藏' : '显示'"
+                >
+                  {{ showOldPassword ? '🙈' : '👁️' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 新密码 -->
+            <div class="form-group">
+              <label for="newPassword">新密码</label>
+              <div class="password-input-group">
+                <input
+                  :type="showNewPassword ? 'text' : 'password'"
+                  id="newPassword"
+                  v-model="passwordForm.newPassword"
+                  placeholder="请设置新密码（至少6个字符）"
+                />
+                <button
+                  type="button"
+                  class="toggle-password"
+                  @click="showNewPassword = !showNewPassword"
+                  :title="showNewPassword ? '隐藏' : '显示'"
+                >
+                  {{ showNewPassword ? '🙈' : '👁️' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 确认密码 -->
+            <div class="form-group">
+              <label for="confirmPassword">确认新密码</label>
+              <div class="password-input-group">
+                <input
+                  :type="showConfirmPassword ? 'text' : 'password'"
+                  id="confirmPassword"
+                  v-model="passwordForm.confirmPassword"
+                  placeholder="请再次输入新密码"
+                />
+                <button
+                  type="button"
+                  class="toggle-password"
+                  @click="showConfirmPassword = !showConfirmPassword"
+                  :title="showConfirmPassword ? '隐藏' : '显示'"
+                >
+                  {{ showConfirmPassword ? '🙈' : '👁️' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- 错误信息 -->
+            <div v-if="passwordError" class="error-message">
+              ⚠️ {{ passwordError }}
+            </div>
+
+            <!-- 成功信息 -->
+            <div v-if="passwordSuccess" class="success-message">
+              ✅ {{ passwordSuccess }}
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button @click="closePasswordDialog" class="btn-cancel" :disabled="passwordLoading">
+              取消
+            </button>
+            <button @click="handleChangePassword" class="btn-confirm" :disabled="passwordLoading">
+              {{ passwordLoading ? '修改中...' : '确认修改' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="settings-section">
         <h3>ℹ️ 使用说明</h3>
         <div class="help-content">
@@ -108,7 +215,7 @@
 
 <script>
 import { ref, computed, onMounted } from 'vue'
-import { serverAPI } from '../api/client.js'
+import { serverAPI, authAPI } from '../api/client.js'
 
 export default {
   props: {
@@ -119,19 +226,42 @@ export default {
   setup(props, { emit }) {
     const serverInfo = ref(null)
     const qrcodeUrl = ref(null)
+    
+    // 密码修改状态
+    const showChangePasswordDialog = ref(false)
+    const passwordForm = ref({
+      oldPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    })
+    const showOldPassword = ref(false)
+    const showNewPassword = ref(false)
+    const showConfirmPassword = ref(false)
+    const passwordError = ref('')
+    const passwordSuccess = ref('')
+    const passwordLoading = ref(false)
+
+    const pickHost = () => {
+      const host = window.location.hostname
+      const preferredHost = import.meta.env.VITE_PREFERRED_LAN_IP || '192.168.1.195'
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+        return preferredHost
+      }
+      return host
+    }
 
     const accessUrl = computed(() => {
-      if (serverInfo.value) {
-        return `http://${serverInfo.value.ip}:${serverInfo.value.port}`
-      }
-      return 'http://localhost:3000'
+      // 使用当前访问的实际IP/域名，而不是后端返回的可能错误的IP
+      const actualHost = pickHost()
+      const port = import.meta.env.DEV ? 5173 : 3000
+      return `http://${actualHost}:${port}`
     })
 
     const lanUrl = computed(() => {
-      if (serverInfo.value) {
-        return `http://${serverInfo.value.hostname}.local:${serverInfo.value.port}`
-      }
-      return 'http://computer.local:3000'
+      // 也用实际访问地址（局域网内访问就是通过这个IP）
+      const actualHost = pickHost()
+      const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
+      return `http://${actualHost}:${port}`
     })
 
     const changePath = async () => {
@@ -148,6 +278,82 @@ export default {
       })
     }
 
+    /**
+     * 处理密码修改
+     */
+    const handleChangePassword = async () => {
+      passwordError.value = ''
+      passwordSuccess.value = ''
+
+      // 验证输入
+      if (!passwordForm.value.oldPassword) {
+        passwordError.value = '请输入当前密码'
+        return
+      }
+
+      if (!passwordForm.value.newPassword) {
+        passwordError.value = '请输入新密码'
+        return
+      }
+
+      if (passwordForm.value.newPassword.length < 6) {
+        passwordError.value = '新密码必须至少6个字符'
+        return
+      }
+
+      if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+        passwordError.value = '新密码与确认密码不一致'
+        return
+      }
+
+      if (passwordForm.value.oldPassword === passwordForm.value.newPassword) {
+        passwordError.value = '新密码不能与当前密码相同'
+        return
+      }
+
+      passwordLoading.value = true
+
+      try {
+        const res = await authAPI.changePassword(
+          passwordForm.value.oldPassword,
+          passwordForm.value.newPassword,
+          passwordForm.value.confirmPassword
+        )
+
+        passwordSuccess.value = res.data.message || '密码修改成功！'
+        console.log('✅ 密码已修改')
+
+        // 2秒后关闭对话框
+        setTimeout(() => {
+          closePasswordDialog()
+        }, 2000)
+      } catch (error) {
+        const errorMsg = error.response?.data?.error || error.message
+        passwordError.value = errorMsg || '密码修改失败，请重试'
+        console.error('❌ 密码修改失败:', errorMsg)
+      } finally {
+        passwordLoading.value = false
+      }
+    }
+
+    /**
+     * 关闭密码修改对话框
+     */
+    const closePasswordDialog = () => {
+      showChangePasswordDialog.value = false
+      // 重置表单
+      passwordForm.value = {
+        oldPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+      }
+      showOldPassword.value = false
+      showNewPassword.value = false
+      showConfirmPassword.value = false
+      passwordError.value = ''
+      passwordSuccess.value = ''
+    }
+
     // 获取服务器信息
     onMounted(async () => {
       try {
@@ -158,13 +364,24 @@ export default {
           serverInfo.value = res.data
         }
 
-        // 生成二维码
-        if (accessUrl.value && accessUrl.value !== 'http://localhost:3000') {
-          qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(accessUrl.value)}`
-        } else {
-          // 本地测试的二维码
-          const localUrl = window.location.origin
-          qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(localUrl)}`
+        // 生成二维码 - 使用浏览器实际访问地址
+        // 重要：用 window.location.hostname 而不是 serverInfo.ip
+        const actualHost = pickHost() // 用户真实访问的IP（如192.168.1.195）
+        const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
+        const baseUrl = `http://${actualHost}:${port}`
+        
+        console.log(`[Settings QR Init] 浏览器地址 = ${window.location.href}`)
+        console.log(`[Settings QR Init] 提取的Host = ${actualHost}:${port} -> ${baseUrl}`)
+        
+        try {
+          // 调用后端API生成包含token的QR码（这样扫码就能自动登录）
+          const res = await authAPI.getQRCode(baseUrl)
+          qrcodeUrl.value = res.data.qrCodeUrl
+          console.log(`[Settings QR] ✅ 生成QR码指向: ${baseUrl}（包含token）`)
+        } catch (qrError) {
+          console.warn('[Settings QR] ⚠️ 后端QR码生成失败，使用降级方案:', qrError.message)
+          // 降级方案：直接生成简单URL的QR码（无token，扫码后需手动登录）
+          qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(baseUrl)}`
         }
       } catch (error) {
         console.error('获取服务器信息失败:', error)
@@ -177,7 +394,18 @@ export default {
       lanUrl,
       qrcodeUrl,
       changePath,
-      copyUrl
+      copyUrl,
+      // 密码修改
+      showChangePasswordDialog,
+      passwordForm,
+      showOldPassword,
+      showNewPassword,
+      showConfirmPassword,
+      passwordError,
+      passwordSuccess,
+      passwordLoading,
+      handleChangePassword,
+      closePasswordDialog
     }
   }
 }
@@ -355,6 +583,205 @@ code {
   font-size: 12px;
   color: #999;
   text-align: center;
+}
+
+/* 密码修改按钮 */
+.btn-security {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-security:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.btn-security:active {
+  transform: translateY(0);
+}
+
+/* 模态框样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-dialog {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  width: 90%;
+  max-width: 400px;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #e8eaf6;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  border: none;
+  color: white;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: white;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background-color 0.3s ease;
+}
+
+.modal-close:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.modal-body {
+  padding: 20px;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid #e8eaf6;
+  background-color: #f9f9f9;
+}
+
+.form-group {
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.password-input-group {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.password-input-group input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.3s ease;
+}
+
+.password-input-group input:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.toggle-password {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  color: #999;
+  transition: color 0.2s ease;
+}
+
+.toggle-password:hover {
+  color: #333;
+}
+
+.error-message {
+  padding: 12px;
+  background-color: #ffebee;
+  border-left: 3px solid #f44336;
+  border-radius: 4px;
+  color: #d32f2f;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.success-message {
+  padding: 12px;
+  background-color: #e8f5e9;
+  border-left: 3px solid #4caf50;
+  border-radius: 4px;
+  color: #388e3c;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.btn-cancel,
+.btn-confirm {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-cancel {
+  background-color: #f0f0f0;
+  color: #666;
+}
+
+.btn-cancel:hover:not(:disabled) {
+  background-color: #e0e0e0;
+}
+
+.btn-confirm {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.btn-confirm:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.btn-cancel:disabled,
+.btn-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* 响应式设计 */

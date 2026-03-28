@@ -100,6 +100,9 @@ const io = new SocketIOServer(httpServer, {
 // 初始化 WebSocket 管理器
 const wsManager = new WebSocketManager(io, sharedPath)
 
+// 将 wsManager 存储到 app.locals，以便路由可以访问
+app.locals.wsManager = wsManager
+
 // 启动服务器
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`

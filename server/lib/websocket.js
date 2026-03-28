@@ -3,8 +3,8 @@
  * 管理文件系统事件的实时推送到所有连接的客户端
  */
 
-const chokidar = require('chokidar')
-const path = require('path')
+import chokidar from 'chokidar'
+import path from 'path'
 
 class WebSocketManager {
   constructor(io, sharedPath) {
@@ -31,7 +31,8 @@ class WebSocketManager {
         userAgent: socket.handshake.headers['user-agent'] || 'Unknown',
         ip: socket.handshake.address,
         connectedAt: new Date().toISOString(),
-        name: this.getDeviceName(socket.handshake.headers['user-agent'])
+        name: this.getDeviceName(socket.handshake.headers['user-agent']),
+        lastActivity: new Date().toISOString()
       }
 
       this.clients.set(socket.id, {
@@ -49,17 +50,42 @@ class WebSocketManager {
         timestamp: new Date().toISOString()
       })
 
+      // 广播新设备连接通知
+      this.broadcast('notification', {
+        type: 'device-connected',
+        title: '新设备连接',
+        message: `${deviceInfo.name} 已连接到系统`,
+        icon: '📱',
+        device: deviceInfo
+      })
+
       // 广播设备列表更新
       this.broadcastDeviceList()
 
       // 监听客户端事件
       this.setupSocketListeners(socket)
 
+      // 心跳检测
+      const heartbeatInterval = setInterval(() => {
+        socket.emit('ping')
+      }, 30000)
+
       // 客户端断开连接
       socket.on('disconnect', () => {
+        clearInterval(heartbeatInterval)
         console.log(`❌ 客户端断开连接: ${socket.id}`)
+        const device = this.devices.get(socket.id)
         this.clients.delete(socket.id)
         this.devices.delete(socket.id)
+        
+        // 广播设备断开连接通知
+        this.broadcast('notification', {
+          type: 'device-disconnected',
+          title: '设备已断开',
+          message: `${device?.name || 'Unknown Device'} 已离线`,
+          icon: '📵',
+          device: device
+        })
         
         // 广播设备列表更新
         this.broadcastDeviceList()
@@ -67,6 +93,14 @@ class WebSocketManager {
         if (this.clients.size === 0) {
           console.log('⚠️ 无连接的客户端，停止文件监听')
           this.stopWatcher()
+        }
+      })
+
+      // 处理心跳响应
+      socket.on('pong', () => {
+        const device = this.devices.get(socket.id)
+        if (device) {
+          device.lastActivity = new Date().toISOString()
         }
       })
 
@@ -263,6 +297,52 @@ class WebSocketManager {
     this.io.emit(event, {
       ...data,
       timestamp: new Date().toISOString()
+    })
+  }
+
+  /**
+   * 发送文件操作通知
+   */
+  sendFileNotification(operationType, fileName, operatorDevice) {
+    const notificationMap = {
+      'upload': {
+        title: '📤 文件上传',
+        message: `${operatorDevice || '设备'} 上传了 ${fileName}`,
+        icon: '📤',
+        type: 'file-uploaded'
+      },
+      'delete': {
+        title: '🗑️ 文件删除',
+        message: `${operatorDevice || '设备'} 删除了 ${fileName}`,
+        icon: '🗑️',
+        type: 'file-deleted'
+      },
+      'modify': {
+        title: '✏️ 文件修改',
+        message: `${operatorDevice || '设备'} 修改了 ${fileName}`,
+        icon: '✏️',
+        type: 'file-modified'
+      },
+      'create': {
+        title: '📁 新建文件夹',
+        message: `${operatorDevice || '设备'} 创建了文件夹 ${fileName}`,
+        icon: '📁',
+        type: 'folder-created'
+      }
+    }
+
+    const notification = notificationMap[operationType] || {
+      title: '文件操作',
+      message: `发生了 ${operationType} 操作: ${fileName}`,
+      icon: '📝',
+      type: 'file-operation'
+    }
+
+    this.broadcast('notification', {
+      ...notification,
+      fileName: fileName,
+      operationType: operationType,
+      operatorDevice: operatorDevice
     })
   }
 

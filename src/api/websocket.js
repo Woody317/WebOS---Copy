@@ -53,6 +53,16 @@ export const initWebSocket = (options = {}) => {
     window.dispatchEvent(new CustomEvent('files-changed', { detail: data }))
   })
 
+  // 全局通知事件（设备连接/文件操作等）
+  socket.on('notification', (data) => {
+    window.dispatchEvent(new CustomEvent('ws-notification', { detail: data }))
+  })
+
+  // 设备列表更新
+  socket.on('device-list-updated', (data) => {
+    window.dispatchEvent(new CustomEvent('device-list-updated', { detail: data }))
+  })
+
   // 监听失败
   socket.on('disconnect', (reason) => {
     console.log(`⚠️ WebSocket 断开连接: ${reason}`)
