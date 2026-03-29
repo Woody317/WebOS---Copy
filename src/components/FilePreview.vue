@@ -87,6 +87,7 @@
 
 <script>
 import { ref, computed, onMounted } from 'vue'
+import { getToken } from '../api/client.js'
 
 export default {
   name: 'FilePreview',
@@ -110,14 +111,29 @@ export default {
     const isLoading = ref(false)
     const error = ref(null)
 
-    // 从 API 获取文件 URL
-    // 在开发环境：http://localhost:3000/api/files/download?path=/...
-    // 生产环境：/api/files/download?path=/...
+    // 从 API 获取文件 URL（带token参数）
     const fileUrl = computed(() => {
+      const token = getToken()
       const apiBase = import.meta.env.DEV 
         ? `http://${window.location.hostname}:3000/api`
         : '/api'
-      return `${apiBase}/files/download?path=${encodeURIComponent(props.filePath)}`
+      
+      let baseUrl = `${apiBase}/files/download?path=${encodeURIComponent(props.filePath)}`
+      
+      // 预览模式下添加 inline=true 参数
+      // 可预览的文件类型列表
+      const previewableExtensions = [
+        'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp',
+        'mp4', 'webm', 'mov', 'mp3', 'wav', 'flac', 'aac'
+      ]
+      const ext = props.fileName.split('.').pop().toLowerCase()
+      
+      if (previewableExtensions.includes(ext)) {
+        baseUrl += '&inline=true'
+      }
+      
+      // 添加token参数确保认证
+      return token ? `${baseUrl}&token=${encodeURIComponent(token)}` : baseUrl
     })
 
     // 获取文件扩展名

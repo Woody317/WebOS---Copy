@@ -102,6 +102,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { fileAPI } from '../api/client.js'
 import { initWebSocket, startWatching, stopWatching, onFilesChanged, isWebSocketConnected } from '../api/websocket.js'
+import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '../api/notification.js'
 
 export default {
   props: {
@@ -137,7 +138,7 @@ export default {
         console.log(`✅ 加载成功: 找到 ${files.value.length} 个文件/目录`)
       } catch (error) {
         console.error(`❌ 加载文件列表失败: ${props.path || '/'}`, error)
-        alert(`⚠️ 加载文件列表失败: ${error.message}`)
+        notifyError('加载失败', `无法加载文件列表: ${error.message}`)
         files.value = []
       }
     }
@@ -223,7 +224,7 @@ export default {
 
     const createFolder = async () => {
       if (!newFolderName.value.trim()) {
-        alert('⚠️ 文件夹名称不能为空')
+        notifyWarning('请输入文件夹名称', '文件夹名称不能为空')
         return
       }
       
@@ -231,7 +232,7 @@ export default {
       
       // 验证文件夹名称
       if (folderName.includes('/') || folderName.includes('\\')) {
-        alert('⚠️ 文件夹名称不能包含斜杠')
+        notifyWarning('无效的文件夹名称', '文件夹名称不能包含斜杠')
         return
       }
       
@@ -241,10 +242,10 @@ export default {
         console.log(`✅ 文件夹创建成功: ${folderName}`)
         newFolderName.value = ''
         await loadFiles()
-        alert(`✅ 文件夹 "${folderName}" 创建成功`)
+        notifySuccess('创建成功', `文件夹 "${folderName}" 已创建`)
       } catch (error) {
         console.error(`❌ 创建文件夹失败:`, error)
-        alert(`❌ 创建文件夹失败: ${error.message}`)
+        notifyError('创建失败', error.message)
       }
     }
 
@@ -277,9 +278,9 @@ export default {
 
       // 显示上传结果
       if (failCount === 0) {
-        alert(`✅ 成功上传 ${successCount} 个文件`)
+        notifySuccess('上传成功', `成功上传 ${successCount} 个文件`)
       } else {
-        alert(`⚠️ 上传完成: 成功 ${successCount} 个，失败 ${failCount} 个`)
+        notifyWarning('上传完成', `成功 ${successCount} 个，失败 ${failCount} 个`)
       }
 
       fileInput.value.value = ''
@@ -312,9 +313,9 @@ export default {
       await loadFiles()
 
       if (failCount === 0) {
-        alert(`✅ 成功上传 ${successCount} 个文件`)
+        notifySuccess('上传成功', `成功上传 ${successCount} 个文件`)
       } else {
-        alert(`⚠️ 上传完成: 成功 ${successCount} 个，失败 ${failCount} 个`)
+        notifyWarning('上传完成', `成功 ${successCount} 个，失败 ${failCount} 个`)
       }
     }
 

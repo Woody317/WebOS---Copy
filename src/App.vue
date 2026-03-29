@@ -7,6 +7,7 @@
   <!-- 已登录状态 - 显示应用主界面 -->
   <div v-else class="app-container">
     <NotificationSystem ref="notificationSystemRef" />
+    <ConfirmDialog ref="confirmDialogRef" />
 
     <!-- 顶部英雄区 + 控件 -->
     <header class="hero">
@@ -156,6 +157,7 @@ import FileExplorer from './components/FileExplorer.vue'
 import FileEditor from './components/FileEditor.vue'
 import FilePreview from './components/FilePreview.vue'
 import NotificationSystem from './components/NotificationSystem.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
 import Settings from './components/Settings.vue'
@@ -163,6 +165,7 @@ import TabBar from './components/TabBar.vue'
 import { useTabStore } from './stores/tabStore.js'
 import { fileAPI, serverAPI, authAPI, getToken, clearToken } from './api/client.js'
 import { setNotificationRef, notifySuccess, notifyError, notify } from './api/notification.js'
+import { setDialogRef } from './api/dialog.js'
 import { initWebSocket, disconnectWebSocket, startWatching } from './api/websocket.js'
 
 export default {
@@ -172,6 +175,7 @@ export default {
     FileEditor,
     FilePreview,
     NotificationSystem,
+    ConfirmDialog,
     DeviceManager,
     SearchPage,
     Settings,
@@ -190,6 +194,7 @@ export default {
     const qrcodeUrl = ref(null)
     const previewFile = ref(null)
     const notificationSystemRef = ref(null)
+    const confirmDialogRef = ref(null)
     const editorSessions = reactive({})
 
     const activeTab = computed(() => tabStore.activeTab)
@@ -254,6 +259,9 @@ export default {
     onMounted(async () => {
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
+      }
+      if (confirmDialogRef.value) {
+        setDialogRef(confirmDialogRef.value)
       }
 
       const token = getToken()
@@ -389,7 +397,10 @@ export default {
 
     const deleteItem = async (path) => {
       const itemName = path.split('/').pop() || path
-      if (confirm(`确定要删除 "${itemName}" 吗？`)) {
+      const { confirmDelete } = await import('./api/dialog.js')
+      
+      const confirmed = await confirmDelete(itemName)
+      if (confirmed) {
         try {
           await fileAPI.deleteItem(path)
           statusMessage.value = `✅ 已删除: ${path}`
@@ -428,9 +439,8 @@ export default {
 
     const handleLogin = async () => {
       isLoggedIn.value = true
-      setTimeout(() => {
-        window.location.reload()
-      }, 500)
+      // 不再强制刷新页面，依靠Vue响应式系统切换界面
+      // 这避免了二维码登录时URL参数导致的重复刷新问题
     }
 
     const handleLogout = async () => {
@@ -443,6 +453,11 @@ export default {
         isLoggedIn.value = false
         currentPath.value = '/'
         tabStore.activateTab('desktop')
+        
+        // 强制刷新页面，确保所有状态完全清除
+        setTimeout(() => {
+          window.location.reload()
+        }, 300)
       }
     }
 

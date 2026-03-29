@@ -184,29 +184,73 @@ export default (sharedPath) => {
   })
 
 /**
- * 下载文件
- * GET /api/files/download?path=/file.txt
+ * 下载/预览文件
+ * GET /api/files/download?path=/file.pdf&inline=true
+ * 
+ * Query 参数：
+ *   - path: 文件路径（必需）
+ *   - inline: "true" 时内联预览，否则下载
  */
 router.get('/download', authenticate, async (req, res, next) => {
     try {
       const filePath = req.query.path
+      const inline = req.query.inline === 'true'
+      
       if (!filePath) {
         return res.status(400).json({ error: '缺少 path 参数' })
       }
+      
       const fileName = path.basename(filePath)
-      console.log(`[DOWNLOAD] ⬇️ 下载文件: ${fileName}`)
-      console.log(`[DOWNLOAD]   路径: ${filePath}`)
-
       const fullPath = fileManager.getFullPath(filePath)
       
-      console.log(`[DOWNLOAD] ✅ 开始下载`)
-      res.download(fullPath, fileName, (err) => {
-        if (err) {
-          console.error(`[DOWNLOAD] ❌ 错误: ${err.message}`)
-        } else {
-          console.log(`[DOWNLOAD] ✅ 下载完成: ${fileName}`)
+      console.log(`[DOWNLOAD] ${inline ? '📖 预览' : '⬇️ 下载'}文件: ${fileName}`)
+      console.log(`[DOWNLOAD]   路径: ${filePath}`)
+
+      if (inline) {
+        // 内联显示模式（用于预览）
+        const ext = fileName.split('.').pop().toLowerCase()
+        const contentTypeMap = {
+          'pdf': 'application/pdf',
+          'jpg': 'image/jpeg',
+          'jpeg': 'image/jpeg',
+          'png': 'image/png',
+          'gif': 'image/gif',
+          'webp': 'image/webp',
+          'svg': 'image/svg+xml',
+          'bmp': 'image/bmp',
+          'mp4': 'video/mp4',
+          'webm': 'video/webm',
+          'mov': 'video/quicktime',
+          'avi': 'video/x-msvideo',
+          'mkv': 'video/x-matroska',
+          'mp3': 'audio/mpeg',
+          'wav': 'audio/wav',
+          'flac': 'audio/flac',
+          'aac': 'audio/aac'
         }
-      })
+        
+        const contentType = contentTypeMap[ext] || 'application/octet-stream'
+        res.setHeader('Content-Type', contentType)
+        res.setHeader('Content-Disposition', `inline; filename="${fileName}"`)
+        
+        res.sendFile(fullPath, (err) => {
+          if (err) {
+            console.error(`[DOWNLOAD] ❌ 预览错误: ${err.message}`)
+          } else {
+            console.log(`[DOWNLOAD] ✅ 预览完成: ${fileName}`)
+          }
+        })
+      } else {
+        // 下载模式
+        console.log(`[DOWNLOAD] ✅ 开始下载`)
+        res.download(fullPath, fileName, (err) => {
+          if (err) {
+            console.error(`[DOWNLOAD] ❌ 下载错误: ${err.message}`)
+          } else {
+            console.log(`[DOWNLOAD] ✅ 下载完成: ${fileName}`)
+          }
+        })
+      }
     } catch (error) {
       console.error(`[DOWNLOAD] ❌ 错误: ${error.message}`)
       next(error)

@@ -244,6 +244,10 @@ export default {
         localStorage.setItem('webos_remember_device', 'true')
 
         console.log('✅ 二维码登录成功')
+        
+        // 清除URL中的token参数，防止刷新后重复登录
+        window.history.replaceState({}, document.title, window.location.pathname)
+        
         emit('login', data.token)
       } catch (err) {
         error.value = '二维码已过期或无效，请手动输入密码'

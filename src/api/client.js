@@ -175,10 +175,38 @@ export const fileAPI = {
   },
 
   /**
-   * 下载文件
+   * 下载文件 - 返回带token的URL
    */
   downloadFile(path) {
-    return `${API_BASE}/files/download?path=${encodeURIComponent(path)}`
+    const token = getToken()
+    const url = `${API_BASE}/files/download?path=${encodeURIComponent(path)}`
+    // 在URL中添加token参数，以便window.open()可以正确认证
+    return token ? `${url}&token=${encodeURIComponent(token)}` : url
+  },
+
+  /**
+   * 使用axios下载文件（保持Authorization header）
+   */
+  async downloadFileWithAxios(path) {
+    try {
+      const response = await apiClient.get('/files/download', {
+        params: { path },
+        responseType: 'blob'
+      })
+      
+      // 创建下载链接
+      const filename = path.split('/').pop() || 'download'
+      const url = window.URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      throw new Error(`下载失败: ${error.message}`)
+    }
   },
 
   /**
@@ -192,7 +220,15 @@ export const fileAPI = {
    * 监听文件变化 (Server-Sent Events)
    */
   watchFiles(callback, onError) {
-    const eventSource = new EventSource(`${API_BASE}/files/watch`)
+    const token = getToken()
+    let url = `${API_BASE}/files/watch`
+    
+    // 在URL中添加token参数，EventSource无法设置Authorization header
+    if (token) {
+      url += `?token=${encodeURIComponent(token)}`
+    }
+    
+    const eventSource = new EventSource(url)
     
     eventSource.addEventListener('message', (event) => {
       try {
