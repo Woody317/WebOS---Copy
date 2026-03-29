@@ -370,26 +370,55 @@ class WebSocketManager {
     if (!userAgent) return '未知设备'
 
     const ua = userAgent.toLowerCase()
+    // 先识别操作系统
+    const isIOS = ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod')
+    const isAndroid = ua.includes('android')
+    const isWindows = ua.includes('windows nt') || (ua.includes('windows') && !isIOS)
+    const isMacOS = !isIOS && ua.includes('mac os x')
+    const isLinux = !isAndroid && ua.includes('linux')
 
-    // 识别操作系统和浏览器
-    if (ua.includes('windows')) {
-      if (ua.includes('chrome')) return '💻 Windows (Chrome)'
-      if (ua.includes('firefox')) return '💻 Windows (Firefox)'
-      if (ua.includes('edge')) return '💻 Windows (Edge)'
+    // 再识别浏览器（注意 Edge/Chrome/Safari 的顺序，避免误判）
+    const isEdge = ua.includes('edg/') || ua.includes('edgios') || ua.includes('edga')
+    const isFirefox = ua.includes('firefox/')
+    const isChrome = !isEdge && (ua.includes('chrome/') || ua.includes('crios'))
+    const isSafari = !isChrome && !isEdge && ua.includes('safari/')
+
+    // Windows 设备
+    if (isWindows) {
+      if (isEdge) return '💻 Windows (Edge)'
+      if (isChrome) return '💻 Windows (Chrome)'
+      if (isFirefox) return '💻 Windows (Firefox)'
       return '💻 Windows'
-    } else if (ua.includes('mac')) {
-      if (ua.includes('chrome')) return '🍎 macOS (Chrome)'
-      if (ua.includes('firefox')) return '🍎 macOS (Firefox)'
-      if (ua.includes('safari')) return '🍎 macOS (Safari)'
-      return '🍎 macOS'
-    } else if (ua.includes('android')) {
-      if (ua.includes('chrome')) return '📱 Android (Chrome)'
-      return '📱 Android'
-    } else if (ua.includes('iphone') || ua.includes('ipad')) {
-      if (ua.includes('safari')) return '📱 iOS (Safari)'
-      if (ua.includes('chrome')) return '📱 iOS (Chrome)'
+    }
+
+    // iOS 设备（iPhone / iPad）
+    if (isIOS) {
+      if (isEdge) return '📱 iOS (Edge)'
+      if (isChrome) return '📱 iOS (Chrome)'
+      if (isSafari) return '📱 iOS (Safari)'
       return '📱 iOS'
-    } else if (ua.includes('linux')) {
+    }
+
+    // Android 设备
+    if (isAndroid) {
+      if (isEdge) return '📱 Android (Edge)'
+      if (isChrome) return '📱 Android (Chrome)'
+      return '📱 Android'
+    }
+
+    // macOS 设备
+    if (isMacOS) {
+      if (isEdge) return '🍎 macOS (Edge)'
+      if (isChrome) return '🍎 macOS (Chrome)'
+      if (isFirefox) return '🍎 macOS (Firefox)'
+      if (isSafari) return '🍎 macOS (Safari)'
+      return '🍎 macOS'
+    }
+
+    // Linux 设备
+    if (isLinux) {
+      if (isChrome) return '🐧 Linux (Chrome)'
+      if (isFirefox) return '🐧 Linux (Firefox)'
       return '🐧 Linux'
     }
 

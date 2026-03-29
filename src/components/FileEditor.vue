@@ -150,7 +150,8 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: #fff;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .editor-header {
@@ -158,14 +159,15 @@ export default {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background-color: #f5f5f5;
-  border-bottom: 1px solid #ddd;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
   gap: 16px;
+  color: var(--text-primary);
 }
 
 .file-path {
   font-size: 13px;
-  color: #333;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -221,22 +223,23 @@ export default {
   line-height: 1.6;
   resize: none;
   outline: none;
-  background-color: #fafafa;
-  color: #333;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
   white-space: pre;
   overflow-wrap: normal;
 }
 
 .editor-textarea::placeholder {
-  color: #999;
+  color: var(--text-tertiary);
 }
 
 .editor-panel {
   width: 200px;
   padding: 12px;
-  background-color: #f9f9f9;
-  border-left: 1px solid #ddd;
+  background-color: var(--bg-tertiary);
+  border-left: 1px solid var(--border-color);
   overflow-y: auto;
+  color: var(--text-primary);
 }
 
 .panel-section {
@@ -255,12 +258,12 @@ export default {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: #666;
+  color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
 .info-item strong {
-  color: #333;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -268,16 +271,17 @@ export default {
   width: 100%;
   padding: 8px;
   margin-bottom: 6px;
-  border: 1px solid #ddd;
-  background-color: white;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
   border-radius: 3px;
   font-size: 11px;
   cursor: pointer;
   transition: all 0.2s ease;
+  color: var(--text-primary);
 }
 
 .btn-panel:hover {
-  background-color: #f0f0f0;
+  background-color: rgba(102, 126, 234, 0.15);
   border-color: #667eea;
   color: #667eea;
 }
@@ -286,10 +290,10 @@ export default {
   display: flex;
   justify-content: space-between;
   padding: 6px 16px;
-  background-color: #f5f5f5;
-  border-top: 1px solid #ddd;
+  background-color: var(--bg-tertiary);
+  border-top: 1px solid var(--border-color);
   font-size: 11px;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .status-saved {

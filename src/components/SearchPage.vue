@@ -270,7 +270,8 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: #fafafa;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
   overflow: hidden;
 }
 
@@ -399,20 +400,21 @@ export default {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: white;
+  background: var(--bg-secondary);
   border-radius: 6px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   transition: all 0.2s ease;
+  color: var(--text-primary);
 }
 
 .result-item:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px var(--shadow-color);
   border-color: #667eea;
 }
 
 .result-item.is-directory:hover {
-  background-color: #f0f7ff;
+  background-color: rgba(102, 126, 234, 0.1);
 }
 
 .result-icon {
@@ -428,7 +430,7 @@ export default {
 .result-name {
   font-weight: 600;
   font-size: 13px;
-  color: #333;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -436,7 +438,7 @@ export default {
 
 .badge-dir {
   font-size: 10px;
-  background-color: #e8eaf6;
+  background-color: rgba(102, 126, 234, 0.15);
   color: #667eea;
   padding: 2px 6px;
   border-radius: 3px;
@@ -445,7 +447,7 @@ export default {
 
 .result-path {
   font-size: 12px;
-  color: #999;
+  color: var(--text-tertiary);
   margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -495,15 +497,16 @@ export default {
 
 .search-tips {
   padding: 20px;
-  background: white;
-  border-top: 1px solid #e0e0e0;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
   margin-top: auto;
+  color: var(--text-primary);
 }
 
 .tips-section h4 {
   margin: 0 0 12px 0;
   font-size: 13px;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .tips-section ul {
@@ -512,7 +515,7 @@ export default {
   margin: 0;
   font-size: 12px;
   line-height: 1.8;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .tips-section li {
@@ -520,11 +523,11 @@ export default {
 }
 
 code {
-  background-color: #f5f5f5;
+  background-color: var(--bg-tertiary);
   padding: 2px 6px;
   border-radius: 3px;
   font-family: monospace;
-  color: #e74c3c;
+  color: var(--text-primary);
 }
 
 /* 响应式设计 */

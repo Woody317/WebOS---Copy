@@ -56,6 +56,31 @@
         </div>
       </div>
 
+      <!-- 显示设置 - 深色/浅色模式 -->
+      <div class="settings-section">
+        <h3>🌓 显示设置</h3>
+        <div class="setting-item">
+          <label>主题模式:</label>
+          <div class="theme-selector">
+            <button 
+              class="theme-btn" 
+              :class="{ active: theme === 'light' }"
+              @click="setTheme('light')"
+            >
+              ☀️ 浅色
+            </button>
+            <button 
+              class="theme-btn" 
+              :class="{ active: theme === 'dark' }"
+              @click="setTheme('dark')"
+            >
+              🌙 深色
+            </button>
+          </div>
+        </div>
+        <p class="hint">选择您喜欢的主题模式，设置将自动应用到所有界面</p>
+      </div>
+
       <!-- 安全设置 - 密码修改 -->
       <div class="settings-section">
         <h3>🔐 安全设置</h3>
@@ -216,6 +241,8 @@
 <script>
 import { ref, computed, onMounted } from 'vue'
 import { serverAPI, authAPI } from '../api/client.js'
+import { useTheme } from '../api/theme.js'
+import { notifySuccess } from '../api/notification.js'
 
 export default {
   props: {
@@ -224,6 +251,7 @@ export default {
   },
   emits: ['change-path'],
   setup(props, { emit }) {
+    const { theme, toggleTheme, setTheme } = useTheme()
     const serverInfo = ref(null)
     const qrcodeUrl = ref(null)
     
@@ -395,6 +423,10 @@ export default {
       qrcodeUrl,
       changePath,
       copyUrl,
+      // 主题设置
+      theme,
+      toggleTheme,
+      setTheme,
       // 密码修改
       showChangePasswordDialog,
       passwordForm,
@@ -782,6 +814,130 @@ code {
 .btn-confirm:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* 主题选择器 */
+.theme-selector {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.theme-btn {
+  flex: 1;
+  padding: 12px 16px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  background-color: white;
+  color: #666;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.theme-btn:hover {
+  border-color: #667eea;
+  background-color: #f9f9f9;
+}
+
+.theme-btn.active {
+  border-color: #667eea;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+/* 支持深色模式的样式 */
+:root.dark-mode .settings {
+  background-color: var(--bg-primary);
+}
+
+:root.dark-mode .settings-section {
+  background-color: var(--bg-secondary);
+  box-shadow: 0 1px 3px var(--shadow-color);
+}
+
+:root.dark-mode .settings-section h2,
+:root.dark-mode .settings-section h3,
+:root.dark-mode .settings-section h4 {
+  color: var(--text-primary);
+}
+
+:root.dark-mode .setting-item label,
+:root.dark-mode .label {
+  color: var(--text-secondary);
+}
+
+:root.dark-mode .folder-path,
+:root.dark-mode code {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+:root.dark-mode .theme-btn {
+  background-color: var(--bg-secondary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+:root.dark-mode .theme-btn:hover {
+  border-color: #667eea;
+  background-color: rgba(102, 126, 234, 0.1);
+}
+
+:root.dark-mode .hint {
+  color: var(--text-tertiary);
+}
+
+:root.dark-mode .modal-overlay {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+:root.dark-mode .modal-dialog {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+:root.dark-mode .modal-body {
+  background-color: var(--bg-secondary);
+}
+
+:root.dark-mode .modal-footer {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
+}
+
+:root.dark-mode .modal-close:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+:root.dark-mode .password-input-group input {
+  background-color: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--text-primary);
+}
+
+:root.dark-mode .password-input-group input:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}
+
+:root.dark-mode .btn-cancel {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+:root.dark-mode .btn-cancel:hover:not(:disabled) {
+  background-color: var(--bg-secondary);
+  border-color: #667eea;
+}
+
+:root.dark-mode .qrcode-display {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
 }
 
 /* 响应式设计 */

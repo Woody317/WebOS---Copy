@@ -1,29 +1,28 @@
 /**
  * 全局通知管理 API
  * 提供简单的方式在应用中显示通知
+ * 所有通知都通过统一的通知控制器发送
  */
 
-let notificationRef = null
+import { notificationController } from './notificationController'
 
 /**
- * 设置通知组件引用
- * @param {Object} ref - NotificationSystem 组件的 ref
+ * 设置通知组件引用（保留此函数以兼容旧代码，但不再使用）
+ * @deprecated 使用 notificationController 代替
+ * @param {Object} ref - NotificationSystem 组件的 ref (已过时)
  */
 export const setNotificationRef = (ref) => {
-  notificationRef = ref
+  // 此函数已过时，但保留以兼容旧代码
+  console.log('⚠️ setNotificationRef 已过时，请使用 notificationController 替代')
 }
 
 /**
  * 显示通知
  * @param {Object} options - 通知选项
- * @returns {number} 通知ID
+ * @returns 不返回任何值
  */
 export const notify = (options = {}) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化，请先调用 setNotificationRef()')
-    return -1
-  }
-  return notificationRef.show(options)
+  notificationController.show(options)
 }
 
 /**
@@ -31,14 +30,9 @@ export const notify = (options = {}) => {
  * @param {string} title - 标题
  * @param {string} message - 消息内容
  * @param {number} duration - 显示时长 (ms)
- * @returns {number} 通知ID
  */
 export const notifySuccess = (title, message = '', duration = 3000) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return -1
-  }
-  return notificationRef.success(title, message, duration)
+  notificationController.success(title, message, duration)
 }
 
 /**
@@ -46,14 +40,9 @@ export const notifySuccess = (title, message = '', duration = 3000) => {
  * @param {string} title - 标题
  * @param {string} message - 消息内容
  * @param {number} duration - 显示时长 (ms)
- * @returns {number} 通知ID
  */
 export const notifyError = (title, message = '', duration = 5000) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return -1
-  }
-  return notificationRef.error(title, message, duration)
+  notificationController.error(title, message, duration)
 }
 
 /**
@@ -61,14 +50,9 @@ export const notifyError = (title, message = '', duration = 5000) => {
  * @param {string} title - 标题
  * @param {string} message - 消息内容
  * @param {number} duration - 显示时长 (ms)
- * @returns {number} 通知ID
  */
 export const notifyWarning = (title, message = '', duration = 4000) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return -1
-  }
-  return notificationRef.warning(title, message, duration)
+  notificationController.warning(title, message, duration)
 }
 
 /**
@@ -76,37 +60,9 @@ export const notifyWarning = (title, message = '', duration = 4000) => {
  * @param {string} title - 标题
  * @param {string} message - 消息内容
  * @param {number} duration - 显示时长 (ms)
- * @returns {number} 通知ID
  */
 export const notifyInfo = (title, message = '', duration = 3000) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return -1
-  }
-  return notificationRef.info(title, message, duration)
-}
-
-/**
- * 移除指定通知
- * @param {number} id - 通知ID
- */
-export const removeNotification = (id) => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return
-  }
-  notificationRef.removeNotification(id)
-}
-
-/**
- * 清除所有通知
- */
-export const clearAllNotifications = () => {
-  if (!notificationRef) {
-    console.warn('❌ 通知系统未初始化')
-    return
-  }
-  notificationRef.clear()
+  notificationController.info(title, message, duration)
 }
 
 export default {
@@ -115,7 +71,5 @@ export default {
   notifySuccess,
   notifyError,
   notifyWarning,
-  notifyInfo,
-  removeNotification,
-  clearAllNotifications
+  notifyInfo
 }

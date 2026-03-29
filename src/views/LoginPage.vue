@@ -345,7 +345,7 @@ export default {
 
 /* 登录框 */
 .login-box {
-  background: white;
+  background: var(--bg-secondary);
   padding: 40px;
   border-radius: 16px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
@@ -390,21 +390,21 @@ export default {
 
 .login-header h1 {
   font-size: 28px;
-  color: #333;
+  color: var(--text-primary);
   margin: 0 0 8px 0;
   font-weight: 600;
 }
 
 .subtitle {
-  color: #999;
+  color: var(--text-tertiary);
   font-size: 14px;
   margin: 0;
 }
 
 /* 错误提示 */
 .error-message {
-  background: #fee;
-  color: #c33;
+  background: rgba(206, 17, 68, 0.15);
+  color: #ce1144;
   padding: 12px 16px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -412,7 +412,7 @@ export default {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  border-left: 4px solid #c33;
+  border-left: 4px solid #ce1144;
   animation: shake 0.5s ease;
 }
 
@@ -447,7 +447,7 @@ export default {
   display: inline-block;
   width: 16px;
   height: 16px;
-  border: 3px solid #f0f0f0;
+  border: 3px solid var(--border-color);
   border-top: 3px solid #667eea;
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -471,7 +471,7 @@ export default {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #333;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
@@ -484,10 +484,12 @@ export default {
   width: 100%;
   padding: 12px 16px;
   font-size: 16px;
-  border: 2px solid #e0e0e0;
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   transition: all 0.3s ease;
   box-sizing: border-box;
+  background: var(--input-bg);
+  color: var(--text-primary);
 }
 
 .form-group input:focus {
@@ -497,8 +499,8 @@ export default {
 }
 
 .form-group input:disabled {
-  background: #f5f5f5;
-  color: #999;
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
 }
 
 /* 显示/隐藏密码按钮 */
@@ -576,17 +578,17 @@ export default {
   text-align: center;
   margin-top: 24px;
   padding-top: 24px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--border-color);
 }
 
 .footer-text {
   font-size: 12px;
-  color: #999;
+  color: var(--text-tertiary);
   margin: 0;
 }
 
 .footer-text code {
-  background: #f5f5f5;
+  background: var(--bg-tertiary);
   padding: 2px 6px;
   border-radius: 3px;
   font-family: 'Monaco', 'Courier New', monospace;

@@ -167,6 +167,7 @@ import { fileAPI, serverAPI, authAPI, getToken, clearToken } from './api/client.
 import { setNotificationRef, notifySuccess, notifyError, notify } from './api/notification.js'
 import { setDialogRef } from './api/dialog.js'
 import { initWebSocket, disconnectWebSocket, startWatching } from './api/websocket.js'
+import { initTheme } from './api/theme.js'
 
 export default {
   components: {
@@ -221,42 +222,10 @@ export default {
       return host
     }
 
-    const handleFilesChanged = (event) => {
-      const data = event.detail
-      if (!data) return
-      const map = {
-        add: { title: '📂 新文件', msg: `已添加: ${data.path}` },
-        'add-dir': { title: '📁 新目录', msg: `已创建: ${data.path}` },
-        unlink: { title: '🗑️ 文件删除', msg: `已删除: ${data.path}` },
-        'delete-dir': { title: '🗑️ 目录删除', msg: `已删除: ${data.path}` },
-        change: { title: '✏️ 文件更新', msg: `已修改: ${data.path}` }
-      }
-      const payload = map[data.type]
-      if (payload) {
-        notifySuccess(payload.title, payload.msg)
-      }
-    }
-
-    const handleWsNotification = (event) => {
-      const data = event.detail || {}
-      const typeMap = {
-        'device-connected': 'success',
-        'device-disconnected': 'warning',
-        'file-uploaded': 'success',
-        'file-deleted': 'warning',
-        'file-modified': 'info',
-        'folder-created': 'info'
-      }
-      const level = typeMap[data.type] || 'info'
-      notify({
-        title: data.title || '通知',
-        message: data.message || '',
-        type: level,
-        duration: 4500
-      })
-    }
-
     onMounted(async () => {
+      // 初始化主题系统
+      initTheme()
+
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
       }
@@ -314,9 +283,6 @@ export default {
         console.warn('⚠️ WebSocket 初始化失败:', error.message)
       }
 
-      window.addEventListener('files-changed', handleFilesChanged)
-      window.addEventListener('ws-notification', handleWsNotification)
-
       window.addEventListener('logout', () => {
         isLoggedIn.value = false
         disconnectWebSocket()
@@ -324,8 +290,7 @@ export default {
     })
 
     onBeforeUnmount(() => {
-      window.removeEventListener('files-changed', handleFilesChanged)
-      window.removeEventListener('ws-notification', handleWsNotification)
+      // 事件监听已移至 NotificationSystem，无需在此清理
     })
 
     const selectFolder = async () => {
@@ -439,8 +404,14 @@ export default {
 
     const handleLogin = async () => {
       isLoggedIn.value = true
-      // 不再强制刷新页面，依靠Vue响应式系统切换界面
-      // 这避免了二维码登录时URL参数导致的重复刷新问题
+      // 登录成功后立即初始化 WebSocket，保证设备列表和通知正常工作
+      try {
+        initWebSocket()
+        startWatching()
+      } catch (error) {
+        console.warn('⚠️ 登录后 WebSocket 初始化失败:', error.message)
+      }
+      // 依靠 Vue 响应式系统切换界面，避免二维码登录时URL参数导致的重复刷新问题
     }
 
     const handleLogout = async () => {

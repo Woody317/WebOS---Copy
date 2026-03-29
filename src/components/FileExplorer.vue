@@ -417,7 +417,8 @@ export default {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: white;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .breadcrumb {
@@ -425,10 +426,11 @@ export default {
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background-color: #f9f9f9;
-  border-bottom: 1px solid #ddd;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
   flex-wrap: wrap;
   font-size: 12px;
+  color: var(--text-primary);
 }
 
 .breadcrumb-btn {
@@ -463,11 +465,13 @@ export default {
 
 .new-folder-input {
   padding: 4px 8px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--input-border);
   border-radius: 4px;
   font-size: 12px;
   flex: 1;
   min-width: 150px;
+  background-color: var(--input-bg);
+  color: var(--text-primary);
 }
 
 .btn-create {
@@ -494,25 +498,26 @@ export default {
   justify-content: center;
   align-items: center;
   height: 100%;
-  color: #999;
+  color: var(--text-tertiary);
 }
 
 .file-item {
   display: flex;
   align-items: center;
   padding: 12px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border-color);
   gap: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
+  color: var(--text-primary);
 }
 
 .file-item:hover {
-  background-color: #f5f5f5;
+  background-color: var(--bg-tertiary);
 }
 
 .file-item.active {
-  background-color: #e3f2fd;
+  background-color: rgba(102, 126, 234, 0.15);
 }
 
 .folder-item {
@@ -520,7 +525,7 @@ export default {
 }
 
 .folder-item:hover {
-  background-color: #fff3e0;
+  background-color: rgba(255, 152, 0, 0.1);
 }
 
 .file-icon {
@@ -544,7 +549,7 @@ export default {
 
 .file-size {
   font-size: 11px;
-  color: #999;
+  color: var(--text-tertiary);
 }
 
 .file-actions {
@@ -569,30 +574,31 @@ export default {
 }
 
 .btn-preview:hover {
-  background-color: #e8eaf6;
+  background-color: rgba(102, 126, 234, 0.15);
 }
 
 .btn-edit:hover {
-  background-color: #e3f2fd;
+  background-color: rgba(63, 81, 181, 0.15);
 }
 
 .btn-download:hover {
-  background-color: #f0f4c3;
+  background-color: rgba(76, 175, 80, 0.15);
 }
 
 .btn-delete:hover {
-  background-color: #ffebee;
+  background-color: rgba(244, 67, 54, 0.15);
 }
 
 .upload-area {
   padding: 12px;
-  border-top: 1px solid #ddd;
-  background-color: #fafafa;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-tertiary);
   transition: background-color 0.3s ease;
+  color: var(--text-primary);
 }
 
 .upload-area.drag-over {
-  background-color: #e3f2fd;
+  background-color: rgba(102, 126, 234, 0.15);
 }
 
 .btn-upload {

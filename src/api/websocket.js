@@ -1,6 +1,16 @@
 import { io } from 'socket.io-client'
+import { notificationController } from './notificationController'
 
 let socket = null
+
+// 检测是否为 iOS Safari（包括 iPhone/iPad 上的原生 Safari）
+const isIOSSafari = (() => {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent
+  const isIOS = /iPhone|iPad|iPod/i.test(ua)
+  const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|EdgiOS|FxiOS/i.test(ua)
+  return isIOS && isSafari
+})()
 
 /**
  * 初始化 WebSocket 连接
@@ -17,19 +27,45 @@ export const initWebSocket = (options = {}) => {
 
   console.log(`🔌 正在连接 WebSocket: ${apiBase}`)
 
-  socket = io(apiBase, {
-    transports: ['websocket', 'polling'],
+  // 针对 iOS Safari 做特殊处理：优先使用 polling，避免部分环境下 WebSocket 被系统/网络策略拦截
+  const baseOptions = {
     withCredentials: false,
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
-    reconnectionAttempts: Infinity,
+    reconnectionAttempts: Infinity
+  }
+
+  const safariOptions = isIOSSafari
+    ? {
+        // 只使用轮询，兼容性更好
+        transports: ['polling'],
+        forceNew: true
+      }
+    : {
+        transports: ['websocket', 'polling']
+      }
+
+  console.log('📡 WebSocket 客户端选项:', {
+    isIOSSafari,
+    transports: safariOptions.transports
+  })
+
+  socket = io(apiBase, {
+    ...baseOptions,
+    ...safariOptions,
     ...options
   })
 
   // 连接成功
   socket.on('connected', (data) => {
     console.log('✅ WebSocket 连接成功:', data)
+    // 通知前端其他模块 WebSocket 已就绪
+    try {
+      window.dispatchEvent(new CustomEvent('ws-connected', { detail: data }))
+    } catch (e) {
+      // 在非浏览器环境中忽略
+    }
   })
 
   // 连接错误
@@ -43,6 +79,8 @@ export const initWebSocket = (options = {}) => {
   })
 
   // 文件变化事件
+  // 先移除旧的监听器，避免重复
+  socket.off('files-changed')
   socket.on('files-changed', (data) => {
     console.log(`📡 收到文件变化事件:`, {
       type: data.type,
@@ -54,12 +92,34 @@ export const initWebSocket = (options = {}) => {
   })
 
   // 全局通知事件（设备连接/文件操作等）
+  // 先移除旧的监听器，避免重复
+  socket.off('notification')
   socket.on('notification', (data) => {
-    window.dispatchEvent(new CustomEvent('ws-notification', { detail: data }))
+    console.log(`🔔 收到通知事件:`, {
+      type: data.type,
+      title: data.title,
+      message: data.message
+    })
+    // 通过通知控制器发送 - 唯一真实源头
+    notificationController.show({
+      title: data.title || '通知',
+      message: data.message || '',
+      type: mapNotificationType(data.type),
+      duration: 4500,
+      autoClose: true,
+      closable: true
+    })
   })
 
   // 设备列表更新
+  // 先移除旧的监听器，避免重复
+  socket.off('device-list-updated')
   socket.on('device-list-updated', (data) => {
+    console.log(`📋 收到设备列表更新事件:`, {
+      count: data.devices?.length,
+      devices: data.devices?.map(d => d.name)
+    })
+    // 只通过 window.dispatchEvent 转发，避免重复
     window.dispatchEvent(new CustomEvent('device-list-updated', { detail: data }))
   })
 
@@ -172,6 +232,22 @@ export const onFilesChanged = (callback) => {
   return () => {
     window.removeEventListener('files-changed', listener)
   }
+}
+
+/**
+ * 将通知类型映射到 UI 类型
+ */
+const mapNotificationType = (notificationType) => {
+  const typeMap = {
+    'device-connected': 'success',
+    'device-disconnected': 'warning',
+    'file-uploaded': 'success',
+    'file-deleted': 'warning',
+    'file-modified': 'info',
+    'folder-created': 'info',
+    'file-operation': 'info'
+  }
+  return typeMap[notificationType] || 'info'
 }
 
 /**
