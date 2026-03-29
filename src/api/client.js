@@ -2,7 +2,7 @@ import axios from 'axios'
 
 // 确定 API 基础 URL
 // 智能检测：自动使用当前主机的 API 地址
-function getAPIBase() {
+export function getAPIBase() {
   if (import.meta.env.DEV) {
     // 开发环境：使用当前主机 + 3000 端口
     // 这样手机访问 192.168.1.100:5173 时，会连接 192.168.1.100:3000

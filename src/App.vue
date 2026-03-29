@@ -72,6 +72,13 @@
               <small>路径与偏好</small>
             </div>
           </button>
+          <button class="tile" @click="openTaskflowTab">
+            <span class="tile-icon">📅</span>
+            <div class="tile-text">
+              <strong>任务日历</strong>
+              <small>日程与修炼管理</small>
+            </div>
+          </button>
         </div>
 
         <div v-if="isElectron && qrcodeUrl" class="qr-card">
@@ -117,6 +124,11 @@
         />
       </section>
 
+      <!-- 任务日历 -->
+      <section v-else-if="activeTab?.type === 'taskflow'" class="pane">
+        <TaskFlowApp />
+      </section>
+
       <!-- 编辑器 -->
       <section v-else-if="activeTab?.type === 'editor'" class="pane">
         <FileEditor 
@@ -142,6 +154,22 @@
       />
     </div>
 
+    <!-- 任务提醒弹窗 -->
+    <div v-if="taskReminder" class="reminder-modal">
+      <div class="reminder-backdrop"></div>
+      <div class="reminder-card">
+        <h3 class="reminder-title">任务提醒</h3>
+        <p class="reminder-text"><strong>{{ taskReminder.name }}</strong></p>
+        <p class="reminder-meta">截止时间：{{ taskReminder.date }} {{ taskReminder.time }}</p>
+        <div class="reminder-actions">
+          <button class="btn-secondary" @click="closeTaskReminder">知道了</button>
+          <button class="btn-primary" @click="() => { openTaskflowTab(); closeTaskReminder(); }">
+            打开任务日历
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- 状态栏 -->
     <footer class="status-bar">
       <span>{{ statusMessage }}</span>
@@ -161,6 +189,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
 import Settings from './components/Settings.vue'
+import TaskFlowApp from './components/TaskFlowApp.vue'
 import TabBar from './components/TabBar.vue'
 import { useTabStore } from './stores/tabStore.js'
 import { fileAPI, serverAPI, authAPI, getToken, clearToken } from './api/client.js'
@@ -180,6 +209,7 @@ export default {
     DeviceManager,
     SearchPage,
     Settings,
+    TaskFlowApp,
     TabBar
   },
   setup() {
@@ -194,6 +224,7 @@ export default {
     const isElectron = ref(false)
     const qrcodeUrl = ref(null)
     const previewFile = ref(null)
+    const taskReminder = ref(null)
     const notificationSystemRef = ref(null)
     const confirmDialogRef = ref(null)
     const editorSessions = reactive({})
@@ -220,6 +251,53 @@ export default {
         return preferredHost
       }
       return host
+    }
+
+    let reminderTimer = null
+
+    const DATA_FILE_PATH = '/taskflow-data.json'
+
+    const startTaskReminderWatcher = () => {
+      if (reminderTimer) {
+        clearInterval(reminderTimer)
+      }
+
+      const checkOnce = async () => {
+        try {
+          const res = await fileAPI.readFile(DATA_FILE_PATH)
+          const text = res.data?.content ?? res.content
+          const state = JSON.parse(text || '{}')
+          const tasks = state.tasks || {}
+          const now = new Date()
+
+          let found = null
+
+          Object.values(tasks).forEach((list) => {
+            ;(list || []).forEach((t) => {
+              if (!t || !t.remindEnabled || !t.remindTime || t.reminded || t.completed) return
+              const dateStr = t.date
+              if (!dateStr) return
+              const remindStr = `${dateStr}T${t.remindTime}`
+              const remindAt = new Date(remindStr)
+              if (Number.isNaN(remindAt.getTime())) return
+              if (remindAt <= now && !found) {
+                found = { id: t.id, name: t.name, date: dateStr, time: t.remindTime }
+                t.reminded = true
+              }
+            })
+          })
+
+          if (found) {
+            await fileAPI.writeFile(DATA_FILE_PATH, JSON.stringify(state, null, 2))
+            taskReminder.value = found
+          }
+        } catch (error) {
+          // 文件不存在或解析失败时静默忽略
+        }
+      }
+
+      checkOnce()
+      reminderTimer = setInterval(checkOnce, 60 * 1000)
     }
 
     onMounted(async () => {
@@ -287,9 +365,16 @@ export default {
         isLoggedIn.value = false
         disconnectWebSocket()
       })
+
+      // 启动任务提醒轮询
+      startTaskReminderWatcher()
     })
 
     onBeforeUnmount(() => {
+      if (reminderTimer) {
+        clearInterval(reminderTimer)
+        reminderTimer = null
+      }
       // 事件监听已移至 NotificationSystem，无需在此清理
     })
 
@@ -317,6 +402,10 @@ export default {
 
     const openSettingsTab = () => {
       tabStore.openSettingsTab('系统设置')
+    }
+
+    const openTaskflowTab = () => {
+      tabStore.openTaskflowTab('任务日历')
     }
 
     const openEditorTab = (filePath = '', name = '新编辑器') => {
@@ -394,6 +483,10 @@ export default {
       previewFile.value = null
     }
 
+    const closeTaskReminder = () => {
+      taskReminder.value = null
+    }
+
     const formatFileSize = (bytes) => {
       if (bytes === 0) return '0 B'
       const k = 1024
@@ -457,6 +550,7 @@ export default {
       isElectron,
       qrcodeUrl,
       previewFile,
+      taskReminder,
       notificationSystemRef,
       activeTab,
       currentEditorSession,
@@ -467,6 +561,7 @@ export default {
       openSearchTab,
       openDevicesTab,
       openSettingsTab,
+      openTaskflowTab,
       openEditorTab,
       openFile,
       saveFile,
@@ -474,6 +569,7 @@ export default {
       changeFolder,
       startFilePreview,
       closeFilePreview,
+      closeTaskReminder,
       formatFileSize,
       handleLogin,
       handleLogout,
@@ -742,6 +838,58 @@ export default {
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+.reminder-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reminder-backdrop {
+  position: absolute;
+  inset: 0;
+  /* 使用全局模态遮罩透明度，随浅色/深色模式变化 */
+  background: var(--modal-overlay);
+}
+
+.reminder-card {
+  position: relative;
+  z-index: 1;
+  width: 360px;
+  max-width: calc(100% - 40px);
+  border-radius: 14px;
+  /* 固定为纯白底 + 黑色文字，不透明 */
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  padding: 16px 18px 14px;
+}
+
+.reminder-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.reminder-text {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.reminder-meta {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.reminder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 @media (max-width: 1024px) {

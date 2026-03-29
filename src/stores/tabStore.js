@@ -127,6 +127,9 @@ export const useTabStore = defineStore('tabStore', {
       this.activeTabId = id
       this.persistState()
       return id
+    },
+    openTaskflowTab(name = '任务日历') {
+      return this.openSingletonTab('taskflow', { name, icon: '📅' })
     }
   }
 })

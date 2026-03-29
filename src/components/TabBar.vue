@@ -55,6 +55,10 @@
             <span class="icon">⚙️</span>
             <span>打开设置</span>
           </button>
+          <button @click="openNewTaskflow" class="menu-item">
+            <span class="icon">📅</span>
+            <span>打开任务日历</span>
+          </button>
           <hr/>
           <button @click="closeAllOtherTabs" class="menu-item danger">
             <span class="icon">🗑️</span>
@@ -115,6 +119,11 @@ export default {
       showMenu.value = false
     }
 
+    const openNewTaskflow = () => {
+      tabStore.openTaskflowTab('任务日历')
+      showMenu.value = false
+    }
+
     const closeAllOtherTabs = () => {
       tabStore.closeAllTabs()
       showMenu.value = false
@@ -131,6 +140,7 @@ export default {
       openNewDevice,
       openNewSearch,
       openNewSettings,
+      openNewTaskflow,
       closeAllOtherTabs
     }
   }

@@ -3,6 +3,8 @@ import cors from 'cors'
 import fileRoutes from './routes/files.js'
 import authRoutes from './routes/auth.js'
 import searchRoutes from './routes/search.js'
+import tasksRoutes from './routes/tasks.js'
+import challengesRoutes from './routes/challenges.js'
 import { authenticate } from './middleware/auth.js'
 import WebSocketManager from './lib/websocket.js'
 import path from 'path'
@@ -50,6 +52,12 @@ app.use('/api/search', authenticate, searchRoutes(sharedPath))
 
 // 文件 API 路由（需要认证）
 app.use('/api/files', authenticate, fileRoutes(sharedPath))
+
+// 任务管理 API 路由（需要认证）
+app.use('/api/tasks', authenticate, tasksRoutes)
+
+// 每日挑战 API 路由（需要认证）
+app.use('/api/challenges', authenticate, challengesRoutes)
 
 // 服务器信息 API
 app.get('/api/server-info', (req, res) => {
