@@ -1,7 +1,13 @@
 <template>
   <div class="device-manager">
     <div class="device-header">
-      <h2>🌐 设备管理</h2>
+      <div class="device-header-main">
+        <h2>🌐 设备管理</h2>
+        <div class="device-access-meta" v-if="serverInfo">
+          <span class="meta-pill">🖥 {{ serverInfo.hostname || 'WebOS Host' }}</span>
+          <span class="meta-pill">🔗 {{ accessUrl }}</span>
+        </div>
+      </div>
       <div class="device-stats">
         <span class="stat">
           <strong>{{ connectedDevices.length }}</strong> 个设备已连接
@@ -160,6 +166,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getWebSocket } from '../api/websocket.js'
 import { notifyInfo } from '../api/notification.js'
+import { serverAPI } from '../api/client.js'
 
 export default {
   name: 'DeviceManager',
@@ -168,9 +175,18 @@ export default {
     const currentDeviceId = ref('')
     const selectedDevice = ref(null)
     const showDetails = ref(false)
+    const serverInfo = ref(null)
     let refreshInterval = null
     let handleDeviceListUpdate = null
     let wsConnectedHandler = null
+
+    const accessUrl = computed(() => {
+      const host = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? (import.meta.env.VITE_PREFERRED_LAN_IP || serverInfo.value?.ip || 'localhost')
+        : window.location.hostname
+      const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
+      return `http://${host}:${port}`
+    })
 
     const currentDevice = computed(() => {
       if (connectedDevices.value.length === 0) {
@@ -373,6 +389,21 @@ export default {
     onMounted(() => {
       console.log('🌐 设备管理器已挂载')
 
+      const loadServerInfo = async () => {
+        try {
+          if (window.electron) {
+            serverInfo.value = await window.electron.getServerInfo()
+          } else {
+            const res = await serverAPI.getInfo()
+            serverInfo.value = res.data
+          }
+        } catch (error) {
+          console.warn('获取服务器信息失败:', error.message)
+        }
+      }
+
+      loadServerInfo()
+
       const socket = getWebSocket()
       if (socket && socket.connected) {
         setupSocketListeners(socket)
@@ -413,6 +444,8 @@ export default {
       currentDeviceId,
       selectedDevice,
       showDetails,
+      serverInfo,
+      accessUrl,
       isWebSocketConnected,
       formatConnectedTime,
       formatDateTime,
@@ -439,6 +472,7 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-bottom: 28px;
   padding: 24px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -451,6 +485,32 @@ export default {
   margin: 0;
   font-size: 28px;
   font-weight: 700;
+}
+
+.device-header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.device-access-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meta-pill {
+  max-width: 100%;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .device-stats {
@@ -860,6 +920,10 @@ code {
     align-items: flex-start;
     gap: 12px;
     padding: 16px;
+  }
+
+  .meta-pill {
+    max-width: calc(100vw - 96px);
   }
 
   .device-stats {

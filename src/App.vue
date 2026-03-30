@@ -1,99 +1,37 @@
 <template>
-  <!-- 未登录状态 - 显示登录页面 -->
   <div v-if="!isLoggedIn" class="app-wrapper">
     <LoginPage @login="handleLogin" />
   </div>
 
-  <!-- 已登录状态 - 显示应用主界面 -->
-  <div v-else class="app-container">
+  <div v-else class="app-container" :style="appContainerStyle">
     <NotificationSystem ref="notificationSystemRef" />
+    <NotificationHub
+      v-model="hubVisible"
+      :avatar-url="avatarUrl"
+      :device-name="deviceName"
+      :animation-mode="animationMode"
+      :start-x="hubOrigin.x"
+      :start-y="hubOrigin.y"
+      @logout="handleLogout"
+      @open-settings="openSettingsTab"
+      @avatar-change="handleAvatarChangeFromHub"
+    />
     <ConfirmDialog ref="confirmDialogRef" />
 
-    <!-- 顶部英雄区 + 控件 -->
-    <header class="hero">
-      <div class="hero-left">
-        <div class="logo-pill">WS</div>
-        <div>
-          <p class="eyebrow">WebOS Share</p>
-          <h1 class="headline">你的局域网工作台</h1>
-          <p class="subhead">即时同步 · 多设备 · 文件协作</p>
-        </div>
-      </div>
-      <div class="hero-right">
-        <div class="pill" v-if="serverInfo">
-          🌐 {{ serverInfo.hostname }} | {{ actualAccessHost }}:{{ accessPort }}
-        </div>
-        <div class="hero-actions">
-          <button class="ghost" @click="selectFolder" v-if="isElectron">📂 选择文件夹</button>
-          <button class="solid" @click="handleLogout" title="登出账户">🚪 登出</button>
-        </div>
-      </div>
-    </header>
-
-    <!-- 顶部多标签栏 -->
-    <TabBar />
+    <DesktopTaskbar @open-hub="openHub">
+      <template #left>
+        <TabBar />
+      </template>
+    </DesktopTaskbar>
 
     <div class="workspace">
-      <!-- 桌面磁贴 -->
-      <section v-if="activeTab?.type === 'desktop'" class="desktop">
-        <div class="tile-grid">
-          <button class="tile tile-primary" @click="openFilesTab">
-            <span class="tile-icon">📁</span>
-            <div class="tile-text">
-              <strong>文件浏览</strong>
-              <small>浏览、上传、删除</small>
-            </div>
-          </button>
-          <button class="tile" @click="openEditorTab()">
-            <span class="tile-icon">✏️</span>
-            <div class="tile-text">
-              <strong>文本编辑</strong>
-              <small>多文件并行编辑</small>
-            </div>
-          </button>
-          <button class="tile" @click="openSearchTab">
-            <span class="tile-icon">🔍</span>
-            <div class="tile-text">
-              <strong>文件搜索</strong>
-              <small>快速检索内容</small>
-            </div>
-          </button>
-          <button class="tile" @click="openDevicesTab">
-            <span class="tile-icon">🌐</span>
-            <div class="tile-text">
-              <strong>设备管理</strong>
-              <small>查看在线设备</small>
-            </div>
-          </button>
-          <button class="tile" @click="openSettingsTab">
-            <span class="tile-icon">⚙️</span>
-            <div class="tile-text">
-              <strong>系统设置</strong>
-              <small>路径与偏好</small>
-            </div>
-          </button>
-          <button class="tile" @click="openTaskflowTab">
-            <span class="tile-icon">📅</span>
-            <div class="tile-text">
-              <strong>任务日历</strong>
-              <small>日程与修炼管理</small>
-            </div>
-          </button>
-        </div>
-
-        <div v-if="isElectron && qrcodeUrl" class="qr-card">
-          <img :src="qrcodeUrl" alt="QR Code" class="qrcode-img">
-          <div class="qr-text">
-            <p class="qr-title">手机扫码即连</p>
-            <p class="qr-sub">同网段设备可直接打开</p>
-          </div>
-        </div>
+      <section v-if="activeTab?.type === 'desktop'" class="desktop-stage">
+        <StartScreen :tiles="startTiles" @open="handleTileOpen" />
       </section>
 
-      <!-- 文件浏览 -->
       <section v-else-if="activeTab?.type === 'files'" class="pane">
-        <FileExplorer 
-          :path="currentPath" 
+        <FileExplorer
+          :path="currentPath"
           @navigate="navigatePath"
           @open-file="openFile"
           @delete-item="deleteItem"
@@ -101,37 +39,36 @@
         />
       </section>
 
-      <!-- 搜索 -->
       <section v-else-if="activeTab?.type === 'search'" class="pane">
-        <SearchPage 
+        <SearchPage
           @navigate="(p) => { navigatePath(p); openFilesTab(); }"
           @open-file="openFile"
           @preview-file="startFilePreview"
         />
       </section>
 
-      <!-- 设备管理 -->
       <section v-else-if="activeTab?.type === 'devices'" class="pane">
         <DeviceManager />
       </section>
 
-      <!-- 设置 -->
       <section v-else-if="activeTab?.type === 'settings'" class="pane">
-        <Settings 
+        <Settings
           :selected-path="selectedPath"
           :is-electron="isElectron"
           @change-path="changeFolder"
+          @logout="handleLogout"
         />
       </section>
 
-      <!-- 任务日历 -->
-      <section v-else-if="activeTab?.type === 'taskflow'" class="pane">
+      <section
+        v-else-if="activeTab?.type === 'taskflow'"
+        :class="['pane', 'pane-taskflow', taskflowPaneClass]"
+      >
         <TaskFlowApp />
       </section>
 
-      <!-- 编辑器 -->
       <section v-else-if="activeTab?.type === 'editor'" class="pane">
-        <FileEditor 
+        <FileEditor
           v-if="currentEditorSession"
           :file-path="currentEditorSession.filePath"
           :file-content="currentEditorSession.content"
@@ -144,9 +81,8 @@
       </section>
     </div>
 
-    <!-- 文件预览弹窗 -->
     <div v-if="previewFile" class="preview-modal">
-      <FilePreview 
+      <FilePreview
         :file-path="previewFile.path"
         :file-name="previewFile.name"
         :file-size="formatFileSize(previewFile.size)"
@@ -154,7 +90,6 @@
       />
     </div>
 
-    <!-- 任务提醒弹窗 -->
     <div v-if="taskReminder" class="reminder-modal">
       <div class="reminder-backdrop"></div>
       <div class="reminder-card">
@@ -170,7 +105,6 @@
       </div>
     </div>
 
-    <!-- 状态栏 -->
     <footer class="status-bar">
       <span>{{ statusMessage }}</span>
       <span v-if="lastModified">最后修改: {{ lastModified }}</span>
@@ -185,18 +119,23 @@ import FileExplorer from './components/FileExplorer.vue'
 import FileEditor from './components/FileEditor.vue'
 import FilePreview from './components/FilePreview.vue'
 import NotificationSystem from './components/NotificationSystem.vue'
+import NotificationHub from './components/NotificationHub.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
 import Settings from './components/Settings.vue'
 import TaskFlowApp from './components/TaskFlowApp.vue'
 import TabBar from './components/TabBar.vue'
+import DesktopTaskbar from './components/DesktopTaskbar.vue'
+import StartScreen from './components/StartScreen.vue'
 import { useTabStore } from './stores/tabStore.js'
-import { fileAPI, serverAPI, authAPI, getToken, clearToken } from './api/client.js'
-import { setNotificationRef, notifySuccess, notifyError, notify } from './api/notification.js'
-import { setDialogRef } from './api/dialog.js'
+import { fileAPI, authAPI, getToken, clearToken } from './api/client.js'
+import { setNotificationRef, notifySuccess, notifyError } from './api/notification.js'
+import { setDialogRef, confirmDelete } from './api/dialog.js'
 import { initWebSocket, disconnectWebSocket, startWatching } from './api/websocket.js'
-import { initTheme } from './api/theme.js'
+import { initTheme, useTheme } from './api/theme.js'
+import { initAnimationMode, useAnimationMode } from './api/animation.js'
+import { initDesktopWallpaper, useDesktopWallpaper } from './api/wallpaper.js'
 
 export default {
   components: {
@@ -205,31 +144,68 @@ export default {
     FileEditor,
     FilePreview,
     NotificationSystem,
+    NotificationHub,
     ConfirmDialog,
     DeviceManager,
     SearchPage,
     Settings,
     TaskFlowApp,
-    TabBar
+    TabBar,
+    DesktopTaskbar,
+    StartScreen
   },
   setup() {
     const tabStore = useTabStore()
+    const { theme } = useTheme()
+    const { animationMode } = useAnimationMode()
+    const { wallpaperDataUrl } = useDesktopWallpaper()
+
+    const AVATAR_STORAGE_KEY = 'webos_user_avatar'
+    const DEVICE_NAME_KEY = 'webos_device_name'
 
     const isLoggedIn = ref(false)
     const currentPath = ref('/')
     const statusMessage = ref('就绪')
     const lastModified = ref(null)
-    const serverInfo = ref(null)
     const selectedPath = ref(null)
     const isElectron = ref(false)
-    const qrcodeUrl = ref(null)
     const previewFile = ref(null)
     const taskReminder = ref(null)
     const notificationSystemRef = ref(null)
     const confirmDialogRef = ref(null)
     const editorSessions = reactive({})
 
+    const hubVisible = ref(false)
+    const avatarUrl = ref('')
+    const deviceName = ref('WebOS Device')
+    const hubOrigin = ref({ x: null, y: null })
+
+    const startTiles = [
+      { key: 'files', label: '文件浏览', appName: 'FILE BROWSER', tone: 'emerald' },
+      { key: 'editor', label: '文本编辑', appName: 'TEXT EDITOR', tone: 'blue' },
+      { key: 'search', label: '文件搜索', appName: 'SEARCH CONSOLE', tone: 'orange' },
+      { key: 'devices', label: '设备管理', appName: 'DEVICE MANAGER', tone: 'cyan' },
+      { key: 'settings', label: '系统设置', appName: 'SYSTEM SETTINGS', tone: 'purple' },
+      { key: 'taskflow', label: '任务日历', appName: 'TASKFLOW CALENDAR', tone: 'red' }
+    ]
+
     const activeTab = computed(() => tabStore.activeTab)
+    const taskflowPaneClass = computed(() =>
+      theme.value === 'light' ? 'pane-taskflow-light' : 'pane-taskflow-dark'
+    )
+
+    const appContainerStyle = computed(() => {
+      const wallpaper = wallpaperDataUrl.value
+      if (!wallpaper) return null
+
+      return {
+        backgroundImage: `url("${wallpaper}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center center',
+        backgroundRepeat: 'no-repeat'
+      }
+    })
+
     const currentEditorSession = computed(() => {
       const tab = activeTab.value
       if (!tab || tab.type !== 'editor') return null
@@ -244,18 +220,13 @@ export default {
       }
     )
 
-    const pickHost = () => {
-      const host = window.location.hostname
-      const preferredHost = import.meta.env.VITE_PREFERRED_LAN_IP || '192.168.1.195'
-      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
-        return preferredHost
-      }
-      return host
+    const logoutListener = () => {
+      isLoggedIn.value = false
+      disconnectWebSocket()
     }
 
     let reminderTimer = null
-
-    const DATA_FILE_PATH = '/taskflow-data.json'
+    const REMINDER_FILE_PATH = '/taskflow-reminders.json'
 
     const startTaskReminderWatcher = () => {
       if (reminderTimer) {
@@ -264,7 +235,7 @@ export default {
 
       const checkOnce = async () => {
         try {
-          const res = await fileAPI.readFile(DATA_FILE_PATH)
+          const res = await fileAPI.readFile(REMINDER_FILE_PATH)
           const text = res.data?.content ?? res.content
           const state = JSON.parse(text || '{}')
           const tasks = state.tasks || {}
@@ -272,23 +243,21 @@ export default {
 
           let found = null
 
-          Object.values(tasks).forEach((list) => {
-            ;(list || []).forEach((t) => {
-              if (!t || !t.remindEnabled || !t.remindTime || t.reminded || t.completed) return
-              const dateStr = t.date
-              if (!dateStr) return
-              const remindStr = `${dateStr}T${t.remindTime}`
-              const remindAt = new Date(remindStr)
-              if (Number.isNaN(remindAt.getTime())) return
-              if (remindAt <= now && !found) {
-                found = { id: t.id, name: t.name, date: dateStr, time: t.remindTime }
-                t.reminded = true
-              }
-            })
+          Object.values(tasks).forEach((t) => {
+            if (!t || !t.remindTime || t.reminded || t.completed) return
+            const dateStr = t.date
+            if (!dateStr) return
+            const remindStr = `${dateStr}T${t.remindTime}`
+            const remindAt = new Date(remindStr)
+            if (Number.isNaN(remindAt.getTime())) return
+            if (remindAt <= now && !found) {
+              found = { id: t.id, name: t.name, date: dateStr, time: t.remindTime }
+              t.reminded = true
+            }
           })
 
           if (found) {
-            await fileAPI.writeFile(DATA_FILE_PATH, JSON.stringify(state, null, 2))
+            await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(state, null, 2))
             taskReminder.value = found
           }
         } catch (error) {
@@ -297,12 +266,53 @@ export default {
       }
 
       checkOnce()
-      reminderTimer = setInterval(checkOnce, 60 * 1000)
+      reminderTimer = setInterval(checkOnce, 15 * 1000)
+    }
+
+    const loadIdentityInfo = () => {
+      try {
+        const savedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY)
+        if (savedAvatar) {
+          avatarUrl.value = savedAvatar
+        }
+      } catch (e) {
+        // ignore
+      }
+
+      try {
+        const savedName = localStorage.getItem(DEVICE_NAME_KEY)
+        if (savedName) {
+          deviceName.value = savedName
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    const initializeSessionRuntime = async () => {
+      isElectron.value = !!window.electron
+
+      if (isElectron.value) {
+        try {
+          selectedPath.value = await window.electron.getSelectedPath()
+        } catch (error) {
+          console.warn('获取桌面共享路径失败:', error.message)
+        }
+      }
+
+      try {
+        initWebSocket()
+        startWatching()
+      } catch (error) {
+        console.warn('WebSocket 初始化失败:', error.message)
+      }
+
+      startTaskReminderWatcher()
     }
 
     onMounted(async () => {
-      // 初始化主题系统
       initTheme()
+      initAnimationMode()
 
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
@@ -325,49 +335,14 @@ export default {
 
       if (!isLoggedIn.value) return
 
-      isElectron.value = !!window.electron
-
-      if (isElectron.value) {
-        try {
-          serverInfo.value = await window.electron.getServerInfo()
-          selectedPath.value = await window.electron.getSelectedPath()
-
-          const actualHost = pickHost()
-          const port = import.meta.env.DEV ? 5173 : serverInfo.value?.port || 3000
-          const baseUrl = `http://${actualHost}:${port}`
-
-          try {
-            const res = await authAPI.getQRCode(baseUrl)
-            qrcodeUrl.value = res.data.qrCodeUrl
-          } catch (qrError) {
-            qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(baseUrl)}`
-          }
-        } catch (error) {
-          console.error('获取服务器信息失败:', error)
-        }
-      } else {
-        try {
-          const res = await serverAPI.getInfo()
-          serverInfo.value = res.data
-        } catch (error) {
-          console.error('获取服务器信息失败:', error)
-        }
-      }
-
+      loadIdentityInfo()
+      await initializeSessionRuntime()
       try {
-        initWebSocket()
-        startWatching()
+        await initDesktopWallpaper()
       } catch (error) {
-        console.warn('⚠️ WebSocket 初始化失败:', error.message)
+        console.warn('初始化壁纸失败:', error?.message || error)
       }
-
-      window.addEventListener('logout', () => {
-        isLoggedIn.value = false
-        disconnectWebSocket()
-      })
-
-      // 启动任务提醒轮询
-      startTaskReminderWatcher()
+      window.addEventListener('logout', logoutListener)
     })
 
     onBeforeUnmount(() => {
@@ -375,14 +350,8 @@ export default {
         clearInterval(reminderTimer)
         reminderTimer = null
       }
-      // 事件监听已移至 NotificationSystem，无需在此清理
+      window.removeEventListener('logout', logoutListener)
     })
-
-    const selectFolder = async () => {
-      if (isElectron.value && window.electron) {
-        await window.electron.getServerInfo()
-      }
-    }
 
     const navigatePath = (path) => {
       currentPath.value = path
@@ -412,6 +381,31 @@ export default {
       const tabId = tabStore.openEditorTab(filePath, name)
       if (!editorSessions[tabId]) {
         editorSessions[tabId] = { filePath, content: '' }
+      }
+    }
+
+    const handleTileOpen = (tile) => {
+      switch (tile.key) {
+        case 'files':
+          openFilesTab()
+          break
+        case 'editor':
+          openEditorTab()
+          break
+        case 'search':
+          openSearchTab()
+          break
+        case 'devices':
+          openDevicesTab()
+          break
+        case 'settings':
+          openSettingsTab()
+          break
+        case 'taskflow':
+          openTaskflowTab()
+          break
+        default:
+          break
       }
     }
 
@@ -451,8 +445,6 @@ export default {
 
     const deleteItem = async (path) => {
       const itemName = path.split('/').pop() || path
-      const { confirmDelete } = await import('./api/dialog.js')
-      
       const confirmed = await confirmDelete(itemName)
       if (confirmed) {
         try {
@@ -492,19 +484,31 @@ export default {
       const k = 1024
       const sizes = ['B', 'KB', 'MB', 'GB']
       const i = Math.floor(Math.log(bytes) / Math.log(k))
-      return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
+      return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
+    }
+
+    const handleAvatarChangeFromHub = (dataUrl) => {
+      if (!dataUrl) return
+      avatarUrl.value = dataUrl
+      try {
+        localStorage.setItem(AVATAR_STORAGE_KEY, dataUrl)
+      } catch (e) {}
+
+      try {
+        window.dispatchEvent(new CustomEvent('webos-avatar-updated', { detail: dataUrl }))
+      } catch (e) {}
     }
 
     const handleLogin = async () => {
       isLoggedIn.value = true
-      // 登录成功后立即初始化 WebSocket，保证设备列表和通知正常工作
+      loadIdentityInfo()
+      await initializeSessionRuntime()
       try {
-        initWebSocket()
-        startWatching()
+        await initDesktopWallpaper()
       } catch (error) {
-        console.warn('⚠️ 登录后 WebSocket 初始化失败:', error.message)
+        console.warn('初始化壁纸失败:', error?.message || error)
       }
-      // 依靠 Vue 响应式系统切换界面，避免二维码登录时URL参数导致的重复刷新问题
+      window.addEventListener('logout', logoutListener)
     }
 
     const handleLogout = async () => {
@@ -517,12 +521,25 @@ export default {
         isLoggedIn.value = false
         currentPath.value = '/'
         tabStore.activateTab('desktop')
-        
-        // 强制刷新页面，确保所有状态完全清除
+
         setTimeout(() => {
           window.location.reload()
         }, 300)
       }
+    }
+
+    const openHub = (payload) => {
+      if (payload) {
+        if (payload.avatarUrl) {
+          avatarUrl.value = payload.avatarUrl
+        }
+        hubOrigin.value = {
+          x: payload.startX ?? null,
+          y: payload.startY ?? null
+        }
+      }
+
+      hubVisible.value = true
     }
 
     const closeEditorTab = () => {
@@ -533,29 +550,26 @@ export default {
       }
     }
 
-    const accessPort = computed(() => {
-      return import.meta.env.DEV ? 5173 : serverInfo.value?.port || 3000
-    })
-
-    const actualAccessHost = computed(() => pickHost())
-
     return {
-      // state
       isLoggedIn,
       currentPath,
       statusMessage,
       lastModified,
-      serverInfo,
       selectedPath,
       isElectron,
-      qrcodeUrl,
       previewFile,
       taskReminder,
       notificationSystemRef,
+      hubVisible,
+      avatarUrl,
+      animationMode,
+      deviceName,
+      hubOrigin,
+      appContainerStyle,
       activeTab,
+      taskflowPaneClass,
       currentEditorSession,
-      // actions
-      selectFolder,
+      startTiles,
       navigatePath,
       openFilesTab,
       openSearchTab,
@@ -563,6 +577,7 @@ export default {
       openSettingsTab,
       openTaskflowTab,
       openEditorTab,
+      handleTileOpen,
       openFile,
       saveFile,
       deleteItem,
@@ -574,234 +589,71 @@ export default {
       handleLogin,
       handleLogout,
       closeEditorTab,
-      accessPort,
-      actualAccessHost
+      openHub,
+      handleAvatarChangeFromHub
     }
   }
 }
 </script>
 
 <style scoped>
+.app-wrapper {
+  min-height: 100vh;
+}
+
 .app-container {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: radial-gradient(circle at 20% 20%, rgba(0, 120, 215, 0.08), transparent 35%),
-    radial-gradient(circle at 80% 0%, rgba(118, 75, 162, 0.12), transparent 32%),
-    var(--background);
-  color: var(--text-color);
-  padding: 12px 12px 0;
-  gap: 10px;
-}
-
-.hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: linear-gradient(135deg, #0063b1 0%, #0099e5 35%, #764ba2 100%);
-  color: #fff;
-  border-radius: 14px;
-  padding: 16px 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
-}
-
-.hero-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.logo-pill {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-}
-
-.eyebrow {
-  margin: 0;
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.headline {
-  margin: 2px 0 4px;
-  font-size: 22px;
-  letter-spacing: 0.2px;
-}
-
-.subhead {
-  margin: 0;
-  opacity: 0.88;
-  font-size: 13px;
-}
-
-.hero-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.pill {
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  font-size: 13px;
-  backdrop-filter: blur(6px);
-}
-
-.hero-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.hero-actions button {
-  border: none;
-  cursor: pointer;
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-size: 13px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-}
-
-.hero-actions button:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.18);
-}
-
-.hero-actions .ghost {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-}
-
-.hero-actions .solid {
-  background: #ffd166;
-  color: #1b1b1b;
+  background-color: #1e3b6f;
+  background-image: var(
+    --desktop-wallpaper,
+    radial-gradient(circle at 15% 18%, rgba(94, 145, 255, 0.25), transparent 34%),
+    radial-gradient(circle at 86% 14%, rgba(53, 93, 180, 0.25), transparent 31%),
+    linear-gradient(180deg, #244981 0%, #1e3b6f 42%, #17315f 100%)
+  );
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  color: #eef4ff;
 }
 
 .workspace {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 0 4px 10px;
+  padding: 8px 10px 10px;
 }
 
-.desktop {
-  display: grid;
-  grid-template-columns: 3fr 1fr;
-  gap: 14px;
-  align-items: start;
-}
-
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
-
-.tile {
-  position: relative;
-  border: none;
-  border-radius: 12px;
-  padding: 16px;
-  background: var(--tile-background);
-  color: var(--text-color);
-  text-align: left;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.tile::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), transparent 55%);
-  pointer-events: none;
-}
-
-.tile:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.18);
-  background: var(--tile-hover-background);
-}
-
-.tile-primary {
-  background: linear-gradient(135deg, #0083ff, #00c9ff);
-  color: #fff;
-}
-
-.tile-icon {
-  font-size: 22px;
-  margin-bottom: 8px;
-  display: inline-flex;
-}
-
-.tile-text strong {
-  display: block;
-  font-size: 15px;
-  margin-bottom: 4px;
-}
-
-.tile-text small {
-  opacity: 0.72;
-  font-size: 12px;
-}
-
-.qr-card {
-  background: var(--tab-active-background);
-  border-radius: 12px;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: center;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
-}
-
-.qrcode-img {
-  width: 140px;
-  height: 140px;
-  border-radius: 10px;
-  border: 2px solid var(--accent-color);
-  padding: 6px;
-  background: var(--background);
-}
-
-.qr-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.qr-title {
-  margin: 0;
-  font-weight: 700;
-}
-
-.qr-sub {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
+.desktop-stage {
+  flex: 1;
+  min-height: 0;
 }
 
 .pane {
-  background: var(--tab-active-background);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+  background: rgba(10, 22, 44, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
   padding: 8px;
-  height: calc(100vh - 210px);
+  height: calc(100vh - 138px);
   overflow: hidden;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+}
+
+.pane-taskflow {
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pane-taskflow.pane-taskflow-light {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+}
+
+.pane-taskflow.pane-taskflow-dark {
+  background: rgba(10, 22, 44, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .pane > * {
@@ -812,7 +664,7 @@ export default {
   display: grid;
   place-items: center;
   height: 100%;
-  color: var(--text-muted);
+  color: rgba(238, 244, 255, 0.78);
   font-size: 14px;
 }
 
@@ -820,13 +672,13 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 8px 12px;
-  background: var(--tab-inactive-background);
-  border: 1px solid var(--border-color);
-  border-radius: 10px 10px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(6, 14, 30, 0.6);
+  backdrop-filter: blur(10px);
+  color: rgba(236, 244, 255, 0.88);
   font-size: 12px;
-  color: var(--text-muted);
-  margin-top: auto;
 }
 
 .preview-modal {
@@ -852,7 +704,6 @@ export default {
 .reminder-backdrop {
   position: absolute;
   inset: 0;
-  /* 使用全局模态遮罩透明度，随浅色/深色模式变化 */
   background: var(--modal-overlay);
 }
 
@@ -862,7 +713,6 @@ export default {
   width: 360px;
   max-width: calc(100% - 40px);
   border-radius: 14px;
-  /* 固定为纯白底 + 黑色文字，不透明 */
   background: #ffffff;
   color: #000000;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
@@ -892,26 +742,44 @@ export default {
   gap: 8px;
 }
 
-@media (max-width: 1024px) {
-  .desktop {
-    grid-template-columns: 1fr;
+.btn-primary,
+.btn-secondary {
+  border-radius: 8px;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.btn-primary {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.btn-secondary {
+  border: 1px solid #d4d4d8;
+  background: #f4f4f5;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
+  filter: brightness(0.96);
+}
+
+@media (max-width: 860px) {
+  .pane {
+    height: calc(100vh - 156px);
   }
 }
 
 @media (max-width: 720px) {
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .hero-right {
-    width: 100%;
+  .workspace {
+    padding: 6px;
   }
 
   .pane {
     height: auto;
-    min-height: 60vh;
+    min-height: 58vh;
   }
 }
 </style>

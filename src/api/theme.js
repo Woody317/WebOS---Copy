@@ -13,6 +13,8 @@ function applyTheme(mode) {
   const root = document.documentElement
   const body = document.body
 
+  root.setAttribute('data-theme', mode)
+
   if (mode === 'dark') {
     root.classList.add('dark-mode')
     body.style.backgroundColor = '#1a1a1a'

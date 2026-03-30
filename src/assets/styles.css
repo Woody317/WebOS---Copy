@@ -106,3 +106,12 @@ a:hover {
     color: #e0e0e0;
   }
 }
+
+/* Global animation master switch */
+html[data-animation-mode='off'] *,
+html[data-animation-mode='off'] *::before,
+html[data-animation-mode='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

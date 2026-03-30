@@ -119,6 +119,7 @@
 <script>
 import { ref, computed } from 'vue'
 import { searchAPI } from '../api/client.js'
+import { notifyError, notifyInfo } from '../api/notification.js'
 
 export default {
   name: 'SearchPage',
@@ -139,25 +140,30 @@ export default {
      * 执行搜索
      */
     const performSearch = async () => {
-      if (!searchQuery.value.trim()) {
-        alert('请输入搜索关键词')
+      const keyword = searchQuery.value.trim()
+      if (!keyword) {
+        notifyInfo('请输入搜索关键词', '可按文件名、路径或扩展名搜索')
         return
       }
 
       isSearching.value = true
-      lastSearch.value = searchQuery.value
+      lastSearch.value = keyword
 
       try {
-        console.log(`🔍 正在搜索: ${searchQuery.value}`)
-        const res = await searchAPI.search(searchQuery.value, 50)
+        console.log(`🔍 正在搜索: ${keyword}`)
+        const res = await searchAPI.search(keyword, 50)
         
         searchResults.value = res.data.results || []
         isSearchLimited.value = res.data.limited || false
+
+        if (searchResults.value.length === 0) {
+          notifyInfo('未找到匹配文件', '尝试使用不同关键词或输入扩展名')
+        }
         
         console.log(`✅ 搜索结果: ${searchResults.value.length} 个文件`)
       } catch (error) {
         console.error('❌ 搜索失败:', error)
-        alert(`搜索失败: ${error.message}`)
+        notifyError('搜索失败', error?.response?.data?.error || error?.message || '未知错误')
         searchResults.value = []
       } finally {
         isSearching.value = false

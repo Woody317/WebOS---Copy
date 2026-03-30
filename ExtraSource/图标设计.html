@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>工业机械气质 · WebOS 应用磁贴设计</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动/选中文字，更贴近控件质感 */
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a0f1a, #03060c);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Inter', 'SF Pro Text', system-ui, -apple-system, 'Roboto', monospace;
+            padding: 2rem;
+        }
+
+        /* 主展示容器：模拟工业仪表台的一角 */
+        .showcase {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 3rem;
+            perspective: 800px;
+        }
+
+        /* ========= 磁贴核心样式 ========= */
+        /* 工业机械风格：厚重、精密、微光效、斜切细节、金属感 */
+        .industrial-tile {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            background: linear-gradient(145deg, #1e232e 0%, #11161f 100%);
+            border-radius: 20px;
+            /* 金属倒角 + 双层边缘 */
+            box-shadow: 
+                0 12px 24px -8px rgba(0,0,0,0.6),
+                inset 0 1px 0 rgba(255,255,255,0.08),
+                inset 0 -1px 0 rgba(0,0,0,0.4),
+                0 0 0 1px rgba(70, 130, 200, 0.2);
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            backdrop-filter: blur(2px);
+            /* 内部内容布局 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            /* 机械拉丝纹理（细微） */
+            background-blend-mode: overlay;
+        }
+
+        /* 模拟金属拉丝 / 碳纤维纹理 (极细微工业感) */
+        .industrial-tile::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            background-image: repeating-linear-gradient(
+                105deg,
+                rgba(180, 200, 240, 0.02) 0px,
+                rgba(180, 200, 240, 0.02) 2px,
+                transparent 2px,
+                transparent 8px
+            );
+            pointer-events: none;
+        }
+
+        /* 斜切装饰线 —— 工业设计语言 */
+        .industrial-tile::after {
+            content: "";
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            width: 35px;
+            height: 2px;
+            background: linear-gradient(90deg, #3c6e9f, #6c9fcf, transparent);
+            border-radius: 2px;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        /* 悬浮机械抬起效果 + 边缘高亮 */
+        .industrial-tile:hover {
+            transform: translateY(-6px) scale(1.02);
+            box-shadow: 
+                0 24px 36px -12px rgba(0,0,0,0.7),
+                inset 0 1px 1px rgba(255,255,255,0.12),
+                0 0 0 1px rgba(70, 160, 255, 0.5);
+        }
+
+        /* 点击反馈——如机械按键下沉 */
+        .industrial-tile:active {
+            transform: translateY(2px) scale(0.98);
+            transition: 0.05s linear;
+            box-shadow: 0 6px 12px -6px rgba(0,0,0,0.8), inset 0 1px 2px rgba(0,0,0,0.3);
+        }
+
+        /* 图标容器：机械质感的图标底座 */
+        .tile-icon {
+            width: 70px;
+            height: 70px;
+            background: rgba(12, 20, 30, 0.65);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+            backdrop-filter: blur(2px);
+            border: 1px solid rgba(80, 140, 210, 0.5);
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3);
+            transition: all 0.2s;
+        }
+
+        /* 工业风 SVG 图标 —— 齿轮 + 科技感 */
+        .tile-icon svg {
+            width: 44px;
+            height: 44px;
+            filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6));
+            transition: transform 0.2s ease;
+        }
+
+        .industrial-tile:hover .tile-icon svg {
+            transform: rotate(6deg) scale(1.02);
+        }
+
+        /* 应用名称: 等宽+机械切割感 */
+        .app-name {
+            font-size: 16px;
+            font-weight: 550;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #eef4ff, #bdd4ff);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            margin-top: 4px;
+        }
+
+        /* 辅助说明——状态灯 (工业设备的运行指示灯) */
+        .status-led {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #2ecc71;
+            box-shadow: 0 0 6px #2ecc71;
+            animation: pulseGreen 1.8s infinite;
+        }
+
+        /* 第二款风格 —— 硬核哑光黑+橙色点缀（可选变体） */
+        .industrial-tile.variant-dark {
+            background: linear-gradient(145deg, #151a24, #0c0f16);
+            border-left: 1px solid rgba(230, 120, 30, 0.4);
+            border-right: 1px solid rgba(0,0,0,0.5);
+        }
+        .variant-dark .status-led {
+            background-color: #e67e22;
+            box-shadow: 0 0 6px #e67e22;
+            animation: pulseOrange 1.5s infinite;
+        }
+
+        /* 辅助: 右上角散热孔装饰 (工业细节) */
+        .grille {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 3px;
+        }
+        .grille span {
+            width: 3px;
+            height: 8px;
+            background: rgba(70, 110, 150, 0.6);
+            border-radius: 1px;
+        }
+
+        /* 动画 */
+        @keyframes pulseGreen {
+            0% { opacity: 0.6; box-shadow: 0 0 2px #2ecc71; }
+            100% { opacity: 1; box-shadow: 0 0 8px #2ecc71; }
+        }
+        @keyframes pulseOrange {
+            0% { opacity: 0.6; box-shadow: 0 0 2px #e67e22; }
+            100% { opacity: 1; box-shadow: 0 0 8px #e67e22; }
+        }
+
+        /* 控制台数据显示区域 (模拟机械交互反馈) */
+        .console-feedback {
+            margin-top: 40px;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            padding: 12px 24px;
+            border: 1px solid rgba(70, 150, 200, 0.5);
+            width: 260px;
+            font-family: 'Fira Code', monospace;
+            font-size: 13px;
+            color: #9bc2e6;
+            letter-spacing: 0.5px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+        }
+
+        .console-feedback p {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .led-small {
+            width: 10px;
+            height: 10px;
+            background: #2ecc71;
+            border-radius: 50%;
+            box-shadow: 0 0 6px #2ecc71;
+        }
+
+        /* 右侧辅助装饰说明 */
+        .design-notes {
+            max-width: 260px;
+            background: rgba(10, 18, 28, 0.8);
+            border-radius: 24px;
+            padding: 20px;
+            border-left: 3px solid #3c7cb0;
+            color: #ccdeee;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.5;
+            backdrop-filter: blur(4px);
+        }
+
+        .design-notes h4 {
+            font-weight: 500;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            color: #80b4e6;
+        }
+
+        hr {
+            border-color: #2a405c;
+            margin: 12px 0;
+        }
+
+        /* 响应式 */
+        @media (max-width: 700px) {
+            .industrial-tile { width: 150px; height: 150px; }
+            .tile-icon { width: 56px; height: 56px; }
+            .tile-icon svg { width: 36px; height: 36px; }
+            .app-name { font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+<div class="showcase">
+    <!-- 主展示区域：两个不同风格的工业磁贴 + 右侧设计说明/控制台反馈 -->
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 28px;">
+        <!-- 标准工业机械风格磁贴 -->
+        <div class="industrial-tile" id="tilePrimary" data-app="ControlCore">
+            <div class="status-led"></div>
+            <div class="grille">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="tile-icon">
+                <!-- 工业核心图标：齿轮 + 数据节点 -->
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z" fill="url(#gearGrad)" stroke="#8cb3ff" stroke-width="1.2"/>
+                    <path d="M12 5L12 7M12 17L12 19M5 12L7 12M17 12L19 12M7.05 7.05L8.47 8.47M15.53 15.53L16.95 16.95M16.95 7.05L15.53 8.47M8.47 15.53L7.05 16.95" stroke="#6c9ed9" stroke-width="1.2" stroke-linecap="round"/>
+                    <circle cx="12" cy="12" r="2" fill="#d0e4ff" stroke="#5588c9" stroke-width="0.8"/>
+                    <defs>
+                        <linearGradient id="gearGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#b0d4ff"/>
+                            <stop offset="100%" stop-color="#5a8bcb"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <div class="app-name">CORE ENGINE</div>
+            <!-- 工业标签: 版本号 / 状态标识 -->
+            <div style="position: absolute; bottom: 8px; left: 12px; font-size: 7px; font-family: monospace; color: #6f92b5; letter-spacing: 1px;">v2.0 · ACTIVE</div>
+        </div>
+
+        <!-- 第二变体：暗黑工业+橙光点缀 (更适合终端监控类应用) -->
+        <div class="industrial-tile variant-dark" id="tileSecondary" data-app="TerminalLink">
+            <div class="status-led" style="background-color: #e67e22; box-shadow: 0 0 6px #e67e22;"></div>
+            <div class="grille">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="tile-icon">
+                <!-- 控制台 / 终端风格图标 -->
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="4" y="4" width="16" height="16" rx="2" stroke="#f3a55a" stroke-width="1.2" fill="none"/>
+                    <path d="M9 9L12 12L9 15" stroke="#f3a55a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M15 15H13" stroke="#f3a55a" stroke-width="1.5" stroke-linecap="round"/>
+                    <circle cx="18" cy="6" r="1" fill="#f39c12" stroke="none"/>
+                </svg>
+            </div>
+            <div class="app-name">SECURE TTY</div>
+            <div style="position: absolute; bottom: 8px; left: 12px; font-size: 7px; font-family: monospace; color: #d98c2b;">ENC: AES-256</div>
+        </div>
+    </div>
+
+    <!-- 右侧控制台反馈区 + 设计参考解释（工业控制台风格） -->
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="console-feedback" id="consolePanel">
+            <p><span class="led-small"></span> [ SYSTEM ] 磁贴就绪</p>
+            <p style="font-size: 11px; opacity: 0.8;">> 等待交互信号 &lt;</p>
+            <div id="feedbackMsg" style="margin-top: 8px; font-size: 12px; border-top: 1px solid #2c5270; padding-top: 6px;">⚙️ 点击任意磁贴 · 工业协议响应</div>
+        </div>
+
+        <div class="design-notes">
+            <h4>⚙️ INDUSTRIAL DNA</h4>
+            <p>• 斜切金属线条<br>
+            • 双层边缘光晕 + 拉丝纹理<br>
+            • 机械按键抬起/下沉反馈<br>
+            • 状态LED (脉冲绿/橙)<br>
+            • 等宽字体 + 科技梯度文字<br>
+            • 散热格栅 & 精密倒角<br>
+            <hr>
+            <span style="color:#9cc9ff;">设计语言：工业机械气质<br>现代WebOS控制台</span>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 交互模拟 —— 工业风格的反馈 （非侵入，只是展示磁贴的点击 / 右键预留概念）
+    const tilePrimary = document.getElementById('tilePrimary');
+    const tileSecondary = document.getElementById('tileSecondary');
+    const feedbackDiv = document.getElementById('feedbackMsg');
+    const consolePanel = document.getElementById('consolePanel');
+
+    // 统一反馈函数 (模拟控制台输出)
+    function sendCommandFeedback(appName, action = 'ACTIVATE') {
+        const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+        const prefix = `[${time}]`;
+        let message = '';
+        if (action === 'ACTIVATE') {
+            message = `>> ${prefix} 工业总线唤醒 :: 应用 [${appName}]  | 状态: 就绪 | 返回码: 0x7E`;
+        } else if (action === 'CONTEXT') {
+            message = `>> ${prefix} 右键菜单请求 [${appName}] | 控制台扩展就绪`;
+        }
+        feedbackDiv.innerHTML = `⚙️ ${message}`;
+        // 给console区域一个闪烁提示（工业风格）
+        consolePanel.style.transform = 'translateX(2px)';
+        setTimeout(() => { consolePanel.style.transform = 'translateX(0)'; }, 120);
+        // 同时打印到控制台（符合开发者预览习惯）
+        console.log(`[INDUSTRIAL TILE] ${appName} -> ${action}`);
+    }
+
+    // 鼠标左键点击磁贴 —— 机械按压反馈 + 控制台激活
+    const handleTileClick = (event, tileElement, appName) => {
+        event.stopPropagation();
+        // 增加瞬间的机械按压视觉强化
+        tileElement.style.transform = 'translateY(2px) scale(0.98)';
+        setTimeout(() => {
+            if (tileElement.style.transform) {
+                // 恢复hover状态但不破坏原本样式；若是移出hover就恢复原始，但最好清除内联样式
+                tileElement.style.transform = '';
+            }
+        }, 120);
+        sendCommandFeedback(appName, 'ACTIVATE');
+    };
+
+    // 右键自定义菜单模拟 (工业控制台需要右键扩展)
+    const handleContextMenu = (event, tileElement, appName) => {
+        event.preventDefault();    // 阻止浏览器默认右键菜单
+        // 显示一个极简的原生样式的模拟菜单（也可以动态创建div，但本次主要是设计磁贴本身，不添加复杂菜单dom以免干扰视觉，但展示“右键可拦截”机制）
+        // 此处展示一个模拟的工业小弹窗（原生alert风格不合适，我们创建一个临时通知类div）
+        const existingMenu = document.querySelector('.temp-context-menu');
+        if(existingMenu) existingMenu.remove();
+
+        const menuDiv = document.createElement('div');
+        menuDiv.className = 'temp-context-menu';
+        menuDiv.innerHTML = `
+            <div style="background:#0f1620e6; backdrop-filter: blur(12px); border:1px solid #3c7cb0; border-radius: 12px; padding: 8px 0; min-width: 150px; box-shadow:0 6px 16px rgba(0,0,0,0.6); font-family: monospace;">
+                <div style="padding: 6px 16px; color:#cae3ff; font-size:12px; border-bottom:1px solid #2c4868;">⚙️ 控制台操作</div>
+                <div class="ctx-item" data-action="launch">🔧 启动应用 (ACTIVATE)</div>
+                <div class="ctx-item" data-action="properties">📋 诊断信息</div>
+                <div class="ctx-item" data-action="pin">📌 固定到工业面板</div>
+                <div class="ctx-item" data-action="refresh">🔄 刷新状态</div>
+            </div>
+        `;
+        // 样式补充
+        const style = document.createElement('style');
+        style.textContent = `
+            .ctx-item { padding: 8px 16px; color: #bdd4ff; font-size: 13px; cursor: pointer; transition: 0.08s linear; letter-spacing:0.3px; border-left:2px solid transparent; }
+            .ctx-item:hover { background: #1f3349; color: white; border-left: 2px solid #f39c12; padding-left: 14px; }
+            .temp-context-menu { position: fixed; z-index: 10000; left: ${event.clientX}px; top: ${event.clientY}px; animation: fadeInScale 0.1s ease; }
+            @keyframes fadeInScale { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        `;
+        document.head.appendChild(style);
+        document.body.appendChild(menuDiv);
+        // 绑定菜单项事件
+        menuDiv.querySelectorAll('.ctx-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                const action = item.getAttribute('data-action');
+                if(action === 'launch') {
+                    sendCommandFeedback(appName, 'ACTIVATE (右键启动)');
+                } else if(action === 'properties') {
+                    feedbackDiv.innerHTML = `🔍 工业遥测数据 | 应用: ${appName} | 固件版本: 2.1.0 | 链路加密: ON`;
+                } else if(action === 'pin') {
+                    feedbackDiv.innerHTML = `📌 ${appName} 已固定至工业操作台主面板 (模拟)`;
+                } else if(action === 'refresh') {
+                    feedbackDiv.innerHTML = `⟳ 重新加载 ${appName} 遥测数据流... 完成。`;
+                }
+                menuDiv.remove();
+            });
+        });
+        // 点击其他地方移除菜单
+        const removeHandler = (e) => {
+            if(!menuDiv.contains(e.target)) {
+                menuDiv.remove();
+                document.removeEventListener('click', removeHandler);
+                document.removeEventListener('contextmenu', removeHandler);
+            }
+        };
+        setTimeout(() => {
+            document.addEventListener('click', removeHandler);
+            document.addEventListener('contextmenu', removeHandler);
+        }, 10);
+        // 反馈右键触发
+        const ctxMsg = `>> 右键扩展菜单 · 目标:${appName} | 工业协议解析`;
+        feedbackDiv.innerHTML = `⚙️ ${ctxMsg}`;
+        console.log(`[CTX] ${appName} 调出工业命令菜单`);
+    };
+
+    // 为两个磁贴绑定事件
+    const bindTileEvents = (tile, appIdentifier) => {
+        if (!tile) return;
+        const appName = tile.getAttribute('data-app') || appIdentifier;
+        tile.addEventListener('click', (e) => handleTileClick(e, tile, appName));
+        tile.addEventListener('contextmenu', (e) => handleContextMenu(e, tile, appName));
+    };
+
+    bindTileEvents(tilePrimary, 'CORE ENGINE');
+    bindTileEvents(tileSecondary, 'SECURE TTY');
+
+    // 额外演示: 顶部格栅装饰只是风格，无需额外动作，但让整个页面更工业。
+    // 再加一个小的键盘快捷键提示 (可选)
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'F12') {
+            e.preventDefault();
+            feedbackDiv.innerHTML = `🔧 开发者控制台已唤醒 | 工业诊断模式`;
+        }
+    });
+
+    // 控制台模拟输出启动信息
+    window.addEventListener('load', () => {
+        console.log('%c⚙️ Industrial WebOS Tile Design Loaded | 机械质感磁贴规范', 'color: #f39c12; font-size: 12px; font-family: monospace;');
+        feedbackDiv.innerHTML = `⚙️ 工业磁贴核心已启动 | 点击/右键体验机械控制台`;
+    });
+</script>
+</body>
+</html>

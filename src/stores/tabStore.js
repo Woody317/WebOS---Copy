@@ -79,6 +79,32 @@ export const useTabStore = defineStore('tabStore', {
       this.activeTabId = this.tabs[0]?.id || 'desktop'
       this.persistState()
     },
+    moveTab(sourceTabId, targetTabId, position = 'before') {
+      if (!sourceTabId || !targetTabId || sourceTabId === targetTabId) return
+
+      const fromIndex = this.tabs.findIndex((tab) => tab.id === sourceTabId)
+      const targetIndex = this.tabs.findIndex((tab) => tab.id === targetTabId)
+      if (fromIndex < 0 || targetIndex < 0) return
+
+      const sourceTab = this.tabs[fromIndex]
+      if (!sourceTab || sourceTab.closeable === false) return
+
+      const firstMovableIndex = this.tabs.findIndex((tab) => tab.closeable !== false)
+      const minIndex = firstMovableIndex >= 0 ? firstMovableIndex : 0
+      let insertIndex = targetIndex + (position === 'after' ? 1 : 0)
+
+      if (fromIndex < insertIndex) {
+        insertIndex -= 1
+      }
+
+      insertIndex = Math.max(minIndex, Math.min(insertIndex, this.tabs.length - 1))
+      if (insertIndex === fromIndex) return
+
+      const [movedTab] = this.tabs.splice(fromIndex, 1)
+      const safeInsertIndex = Math.max(minIndex, Math.min(insertIndex, this.tabs.length))
+      this.tabs.splice(safeInsertIndex, 0, movedTab)
+      this.persistState()
+    },
     openSingletonTab(type, { name, icon }) {
       const existing = this.tabs.find((tab) => tab.type === type)
       if (existing) {

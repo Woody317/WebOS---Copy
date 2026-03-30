@@ -1,5 +1,5 @@
 <template>
-  <div class="tf-root" :class="[`bg-mode-${bgMode}`]">
+  <div class="tf-root" :class="[`bg-mode-${bgMode}`, `theme-${theme}`]">
     <!-- 背景层（轻量动画，不占用太多性能） -->
     <div class="tf-background">
       <div v-if="bgMode === 1" class="bg-layer bg-soft-gradient"></div>
@@ -13,9 +13,8 @@
         <div class="tf-header-left">
           <div class="tf-app-badge">TF</div>
           <div>
-            <div class="tf-eyebrow">TaskFlow · 日常修炼面板</div>
+            <div class="tf-eyebrow">TaskFlow</div>
             <h2 class="tf-title">任务日历</h2>
-            <p class="tf-subtitle">规划任务 · 积累经验 · 解锁世界</p>
           </div>
         </div>
         <div class="tf-header-right">
@@ -147,6 +146,9 @@
                     <p v-if="task.description" class="task-desc">{{ task.description }}</p>
                   </div>
                   <div class="task-actions">
+                    <button class="btn-action" @click="openTaskDetail(task)">
+                      详细信息
+                    </button>
                     <button
                       class="btn-action complete"
                       @click="toggleTaskComplete(task)"
@@ -315,7 +317,7 @@
     <div v-if="showTaskDialog" class="tf-modal-overlay">
       <div class="tf-modal">
         <div class="tf-modal-header">
-          <h3>新建任务</h3>
+          <h3>{{ editingTask ? '编辑任务' : '新建任务' }}</h3>
           <button class="btn-close" @click="closeTaskModal">✕</button>
         </div>
         <div class="tf-modal-body">
@@ -375,6 +377,67 @@
         </div>
       </div>
     </div>
+
+    <!-- 任务详情弹窗 -->
+    <div v-if="showTaskDetailDialog && detailTask" class="tf-modal-overlay">
+      <div class="tf-modal">
+        <div class="tf-modal-header">
+          <h3>任务详情</h3>
+          <button class="btn-close" @click="closeTaskDetailDialog">✕</button>
+        </div>
+        <div class="tf-modal-body">
+          <div class="form-row">
+            <div class="form-label">任务名称</div>
+            <div>{{ detailTask.name }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">日期</div>
+            <div>{{ detailTask.date }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">截止时间</div>
+            <div>{{ detailTask.deadline || '-' }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">提醒</div>
+            <div>
+              <span v-if="detailTask.remindEnabled">
+                已开启 · {{ detailTask.remindTime || detailTask.deadline || '-' }}
+              </span>
+              <span v-else>未开启</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">优先级</div>
+            <div>{{ priorityLabel(detailTask.priority) }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">经验值</div>
+            <div>{{ detailTask.points }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">状态</div>
+            <div>{{ detailTask.completed ? '已完成' : '未完成' }}</div>
+          </div>
+          <div class="form-row" v-if="detailTask.description">
+            <div class="form-label">备注说明</div>
+            <div>{{ detailTask.description }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">创建时间</div>
+            <div>{{ formatDateTime(detailTask.createdAt) }}</div>
+          </div>
+          <div class="form-row">
+            <div class="form-label">完成时间</div>
+            <div>{{ formatDateTime(detailTask.completedAt) }}</div>
+          </div>
+        </div>
+        <div class="tf-modal-footer">
+          <button class="btn-secondary" @click="closeTaskDetailDialog">关闭</button>
+          <button class="btn-primary" @click="beginEditTaskFromDetail">修改</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -382,8 +445,10 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { fileAPI } from '../api/client.js'
 import { notifySuccess, notifyError, notifyInfo } from '../api/notification.js'
+import { useTheme } from '../api/theme.js'
 
 const DATA_FILE_PATH = '/taskflow-data.json'
+const REMINDER_FILE_PATH = '/taskflow-reminders.json'
 
 // 生成等级：斗者~斗尊各 1-9 星，斗圣（半圣/斗圣）+ 斗帝
 function generateLevels() {
@@ -655,9 +720,107 @@ function normalizeLoadedState(raw) {
   return normalized
 }
 
+async function ensureReminderStoreInitializedFromTasks(tasks) {
+  try {
+    const res = await fileAPI.readFile(REMINDER_FILE_PATH)
+    const text = res.data?.content ?? res.content
+    JSON.parse(text || '{}')
+    return
+  } catch (error) {
+    const store = { tasks: {} }
+    if (isPlainObject(tasks)) {
+      Object.values(tasks).forEach((list) => {
+        ;(list || []).forEach((t) => {
+          if (!t || !t.remindEnabled || !t.remindTime) return
+          store.tasks[t.id] = {
+            id: t.id,
+            name: t.name,
+            date: t.date,
+            remindTime: t.remindTime,
+            reminded: !!t.reminded,
+            completed: !!t.completed
+          }
+        })
+      })
+    }
+    try {
+      await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(store, null, 2))
+    } catch (writeError) {
+      // 静默忽略初始化失败
+    }
+  }
+}
+
+async function updateReminderStoreForTask(task) {
+  if (!task || !task.id) return
+  try {
+    const res = await fileAPI.readFile(REMINDER_FILE_PATH)
+    const text = res.data?.content ?? res.content
+    const parsed = JSON.parse(text || '{}')
+    const store = isPlainObject(parsed) ? parsed : {}
+    if (!isPlainObject(store.tasks)) {
+      store.tasks = {}
+    }
+
+    if (task.remindEnabled && task.remindTime) {
+      const existing = store.tasks[task.id] || {}
+      store.tasks[task.id] = {
+        ...existing,
+        id: task.id,
+        name: task.name,
+        date: task.date,
+        remindTime: task.remindTime,
+        reminded: existing.reminded || false,
+        completed: !!task.completed
+      }
+    } else if (store.tasks[task.id]) {
+      delete store.tasks[task.id]
+    }
+
+    await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(store, null, 2))
+  } catch (error) {
+    const store = { tasks: {} }
+    if (task.remindEnabled && task.remindTime) {
+      store.tasks[task.id] = {
+        id: task.id,
+        name: task.name,
+        date: task.date,
+        remindTime: task.remindTime,
+        reminded: false,
+        completed: !!task.completed
+      }
+    }
+    try {
+      await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(store, null, 2))
+    } catch (writeError) {
+      // 静默忽略写入失败
+    }
+  }
+}
+
+async function removeReminderForTaskId(taskId) {
+  if (!taskId) return
+  try {
+    const res = await fileAPI.readFile(REMINDER_FILE_PATH)
+    const text = res.data?.content ?? res.content
+    const parsed = JSON.parse(text || '{}')
+    const store = isPlainObject(parsed) ? parsed : {}
+    if (!isPlainObject(store.tasks)) {
+      store.tasks = {}
+    }
+    if (store.tasks[taskId]) {
+      delete store.tasks[taskId]
+      await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(store, null, 2))
+    }
+  } catch (error) {
+    // 静默忽略
+  }
+}
+
 export default {
   name: 'TaskFlowApp',
   setup() {
+    const { theme } = useTheme()
     const state = reactive(createDefaultState())
 
     const isLoading = ref(true)
@@ -1006,6 +1169,45 @@ export default {
       return defs
     })
 
+    const showTaskDetailDialog = ref(false)
+    const detailTask = ref(null)
+    const editingTask = ref(null)
+
+    function openTaskDetail(task) {
+      detailTask.value = { ...task }
+      showTaskDetailDialog.value = true
+    }
+
+    function closeTaskDetailDialog() {
+      showTaskDetailDialog.value = false
+      detailTask.value = null
+    }
+
+    function beginEditTaskFromDetail() {
+      if (!detailTask.value) return
+
+      const dateStr = detailTask.value.date
+      const list = state.tasks[dateStr] || []
+      const target = list.find((t) => t.id === detailTask.value.id)
+      if (!target) {
+        notifyError('未找到要编辑的任务')
+        return
+      }
+
+      editingTask.value = target
+      taskForm.name = target.name
+      taskForm.deadline = target.deadline || ''
+      taskForm.remindEnabled = !!target.remindEnabled
+      taskForm.remindTime = target.remindTime || ''
+      taskForm.priority =
+        typeof target.priority === 'number' ? target.priority : Number(target.priority) || 1
+      taskForm.points = target.points || 1
+      taskForm.description = target.description || ''
+
+      showTaskDetailDialog.value = false
+      showTaskDialog.value = true
+    }
+
     function getTotalCompletedTasks() {
       let count = 0
       Object.values(state.tasks).forEach((list) => {
@@ -1068,6 +1270,7 @@ export default {
         const selected = parseDate(state.selectedDate) || new Date()
         calendarYear.value = selected.getFullYear()
         calendarMonth.value = selected.getMonth()
+        await ensureReminderStoreInitializedFromTasks(state.tasks)
       } catch (error) {
         console.warn('TaskFlow 数据文件不存在或读取失败，将使用默认数据。', error.message)
         const def = createDefaultState()
@@ -1075,6 +1278,7 @@ export default {
         calendarYear.value = new Date().getFullYear()
         calendarMonth.value = new Date().getMonth()
         await saveData()
+        await ensureReminderStoreInitializedFromTasks(state.tasks)
       } finally {
         isLoading.value = false
       }
@@ -1139,6 +1343,7 @@ export default {
     }
 
     function openTaskModal() {
+      editingTask.value = null
       taskForm.name = ''
       taskForm.deadline = ''
       taskForm.remindEnabled = false
@@ -1160,41 +1365,72 @@ export default {
     }
 
     function submitTask() {
-      const dateStr = state.selectedDate || todayStr.value
+      const isEditing = !!editingTask.value
+      const dateStr =
+        isEditing && editingTask.value?.date
+          ? editingTask.value.date
+          : state.selectedDate || todayStr.value
 
       if (!taskForm.name) {
         notifyInfo('请填写任务名称')
         return
       }
 
-      if (isDateInPast(dateStr)) {
+      if (!isEditing && isDateInPast(dateStr)) {
         if (!confirm('该日期已在今天之前，确认仍然添加任务吗？')) {
           return
         }
       }
       if (!state.tasks[dateStr]) state.tasks[dateStr] = []
+      if (isEditing) {
+        const list = state.tasks[dateStr] || []
+        const target = list.find((t) => t.id === editingTask.value.id)
+        if (!target) {
+          notifyError('未找到要编辑的任务')
+          return
+        }
 
-      const task = {
-        id: `task-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 6)}`,
-        name: taskForm.name,
-        description: taskForm.description || '',
-        date: dateStr,
-        deadline: taskForm.deadline || '',
-        remindEnabled: !!taskForm.remindEnabled,
-        remindTime: taskForm.remindEnabled ? taskForm.remindTime || taskForm.deadline || '' : '',
-        reminded: false,
-        priority: typeof taskForm.priority === 'number' ? taskForm.priority : Number(taskForm.priority) || 0,
-        points: taskForm.points > 0 ? taskForm.points : 1,
-        completed: false,
-        createdAt: new Date().toISOString(),
-        completedAt: null
+        target.name = taskForm.name
+        target.description = taskForm.description || ''
+        target.deadline = taskForm.deadline || ''
+        target.remindEnabled = !!taskForm.remindEnabled
+        target.remindTime = taskForm.remindEnabled
+          ? taskForm.remindTime || taskForm.deadline || ''
+          : ''
+        target.priority =
+          typeof taskForm.priority === 'number' ? taskForm.priority : Number(taskForm.priority) || 0
+        target.points = taskForm.points > 0 ? taskForm.points : 1
+
+        updateReminderStoreForTask(target).catch(() => {})
+        scheduleSave()
+        showTaskDialog.value = false
+        editingTask.value = null
+        notifySuccess('任务已更新', '修改已保存')
+      } else {
+        const task = {
+          id: `task-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 6)}`,
+          name: taskForm.name,
+          description: taskForm.description || '',
+          date: dateStr,
+          deadline: taskForm.deadline || '',
+          remindEnabled: !!taskForm.remindEnabled,
+          remindTime: taskForm.remindEnabled ? taskForm.remindTime || taskForm.deadline || '' : '',
+          reminded: false,
+          priority:
+            typeof taskForm.priority === 'number' ? taskForm.priority : Number(taskForm.priority) || 0,
+          points: taskForm.points > 0 ? taskForm.points : 1,
+          completed: false,
+          createdAt: new Date().toISOString(),
+          completedAt: null
+        }
+
+        state.tasks[dateStr].push(task)
+        state.selectedDate = dateStr
+        updateReminderStoreForTask(task).catch(() => {})
+        scheduleSave()
+        showTaskDialog.value = false
+        notifySuccess('任务已创建', '记得按时完成哦～')
       }
-
-      state.tasks[dateStr].push(task)
-      state.selectedDate = dateStr
-      scheduleSave()
-      showTaskDialog.value = false
-      notifySuccess('任务已创建', '记得按时完成哦～')
     }
 
     function adjustStreakForDate(dateStr) {
@@ -1244,6 +1480,7 @@ export default {
       }
 
       scheduleSave()
+      updateReminderStoreForTask(target).catch(() => {})
     }
 
     function deleteTask(task) {
@@ -1266,6 +1503,7 @@ export default {
 
       scheduleSave()
       notifyInfo('任务已删除')
+      removeReminderForTaskId(task.id).catch(() => {})
     }
 
     function handleDailyCheckin() {
@@ -1336,6 +1574,7 @@ export default {
     })
 
     return {
+      theme,
       state,
       isLoading,
       isSaving,
@@ -1367,6 +1606,9 @@ export default {
       worldStripRef,
       showTaskDialog,
       taskForm,
+      showTaskDetailDialog,
+      detailTask,
+      editingTask,
       selectDate,
       prevMonth,
       nextMonth,
@@ -1376,6 +1618,9 @@ export default {
       openTaskModal,
       closeTaskModal,
       submitTask,
+      openTaskDetail,
+      closeTaskDetailDialog,
+      beginEditTaskFromDetail,
       toggleTaskComplete,
       deleteTask,
       handleDailyCheckin,
@@ -1389,15 +1634,50 @@ export default {
 
 <style scoped>
 .tf-root {
+  --background: #14233e;
+  --text-color: #eef4ff;
+  --text-secondary: #d8e2f2;
+  --text-muted: #9fb0c8;
+  --accent-color: #5ea2ff;
+  --accent-dark: #3e7bdb;
+  --tile-background: rgba(14, 27, 48, 0.78);
+  --border-color: rgba(198, 216, 245, 0.2);
+  --input-background: rgba(13, 25, 45, 0.86);
+  --modal-overlay: rgba(0, 0, 0, 0.7);
+  --success-color: #22c55e;
+  --error-color: #ef4444;
+  --bg-highlight-blue: rgba(37, 99, 235, 0.28);
+  --bg-highlight-light: rgba(18, 32, 57, 0.7);
+  --bg-highlight-very-light: rgba(15, 27, 49, 0.6);
+
   position: relative;
   height: 100%;
   width: 100%;
   max-width: 100%;
   display: flex;
   flex-direction: column;
+  color: var(--text-color);
   /* 在 pane 内作为滚动容器，允许垂直滚动 */
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.tf-root.theme-light {
+  --background: #f8fbff;
+  --text-color: #1f2937;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-color: #2563eb;
+  --accent-dark: #1d4ed8;
+  --tile-background: #ffffff;
+  --border-color: #d8e2f0;
+  --input-background: #ffffff;
+  --modal-overlay: rgba(15, 23, 42, 0.42);
+  --success-color: #16a34a;
+  --error-color: #dc2626;
+  --bg-highlight-blue: #e8f1ff;
+  --bg-highlight-light: #f6f9ff;
+  --bg-highlight-very-light: #f8fafc;
 }
 
 .tf-background {
@@ -2220,6 +2500,11 @@ export default {
   background: rgba(15, 23, 42, 0.45);
   font-size: 11px;
   min-width: 0;
+}
+
+.tf-root.theme-light .special-item {
+  background: rgba(37, 99, 235, 0.06);
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .special-item.unlocked {

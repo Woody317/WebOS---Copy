@@ -78,7 +78,61 @@
             </button>
           </div>
         </div>
+        <div class="setting-item">
+          <label>界面动画:</label>
+          <div class="theme-selector">
+            <button
+              class="theme-btn"
+              :class="{ active: animationMode === 'off' }"
+              @click="setAnimationMode('off')"
+            >
+              ⏹ 关闭
+            </button>
+            <button
+              class="theme-btn"
+              :class="{ active: animationMode === 'simple' }"
+              @click="setAnimationMode('simple')"
+            >
+              ◐ 简易
+            </button>
+            <button
+              class="theme-btn"
+              :class="{ active: animationMode === 'on' }"
+              @click="setAnimationMode('on')"
+            >
+              ✨ 开启
+            </button>
+          </div>
+        </div>
+        <div class="setting-item setting-item-wallpaper">
+          <label>桌面壁纸:</label>
+          <div class="wallpaper-actions">
+            <button class="btn-change" type="button" @click="triggerWallpaperUpload">
+              🖼 上传壁纸
+            </button>
+            <button
+              v-if="hasWallpaper"
+              class="btn-clear-wallpaper"
+              type="button"
+              @click="handleClearWallpaper"
+            >
+              恢复默认
+            </button>
+          </div>
+        </div>
+        <div v-if="hasWallpaper" class="wallpaper-preview-wrap">
+          <img :src="wallpaperDataUrl" alt="Wallpaper Preview" class="wallpaper-preview">
+        </div>
+        <input
+          ref="wallpaperInputRef"
+          class="wallpaper-input"
+          type="file"
+          accept="image/*"
+          @change="handleWallpaperChange"
+        >
         <p class="hint">选择您喜欢的主题模式，设置将自动应用到所有界面</p>
+        <p class="hint">动画档位: 关闭(无过渡) / 简易(轻动画) / 开启(完整动画)</p>
+        <p class="hint">壁纸显示方式: 按比例缩放并居中裁切，保持原图长宽比</p>
       </div>
 
       <!-- 安全设置 - 密码修改 -->
@@ -90,6 +144,12 @@
               🔑 修改密码
             </button>
             <p class="hint">定期修改密码以保护您的账户安全</p>
+          </div>
+          <div class="setting-item setting-item-logout">
+            <button @click="requestLogout" class="btn-logout">
+              🚪 退出登录
+            </button>
+            <p class="hint">退出当前设备会话并返回登录页</p>
           </div>
         </div>
       </div>
@@ -242,18 +302,23 @@
 import { ref, computed, onMounted } from 'vue'
 import { serverAPI, authAPI } from '../api/client.js'
 import { useTheme } from '../api/theme.js'
-import { notifySuccess } from '../api/notification.js'
+import { useAnimationMode } from '../api/animation.js'
+import { useDesktopWallpaper } from '../api/wallpaper.js'
+import { notifySuccess, notifyError } from '../api/notification.js'
 
 export default {
   props: {
     selectedPath: String,
     isElectron: Boolean
   },
-  emits: ['change-path'],
+  emits: ['change-path', 'logout'],
   setup(props, { emit }) {
     const { theme, toggleTheme, setTheme } = useTheme()
+    const { animationMode, setAnimationMode } = useAnimationMode()
+    const { wallpaperDataUrl, hasWallpaper, uploadDesktopWallpaper, clearDesktopWallpaper } = useDesktopWallpaper()
     const serverInfo = ref(null)
     const qrcodeUrl = ref(null)
+    const wallpaperInputRef = ref(null)
     
     // 密码修改状态
     const showChangePasswordDialog = ref(false)
@@ -304,6 +369,47 @@ export default {
       }).catch(() => {
         alert('复制失败，请手动复制: ' + accessUrl.value)
       })
+    }
+
+    const requestLogout = () => {
+      emit('logout')
+    }
+
+    const triggerWallpaperUpload = () => {
+      wallpaperInputRef.value?.click()
+    }
+
+    const handleWallpaperChange = async (event) => {
+      const file = event.target?.files?.[0]
+      if (!file) return
+
+      if (!file.type.startsWith('image/')) {
+        notifyError('上传失败', '请选择图片文件')
+        event.target.value = ''
+        return
+      }
+
+      try {
+        await uploadDesktopWallpaper(file)
+        notifySuccess('壁纸已更新', '新的桌面壁纸已生效')
+      } catch (error) {
+        if (error?.response?.status === 404) {
+          notifyError('上传失败', '壁纸接口不可用，请重启后端服务后重试')
+        } else {
+          notifyError('上传失败', error?.response?.data?.error || '壁纸上传失败，请重试')
+        }
+      }
+
+      event.target.value = ''
+    }
+
+    const handleClearWallpaper = async () => {
+      try {
+        await clearDesktopWallpaper()
+        notifySuccess('壁纸已恢复', '已切换回默认系统背景')
+      } catch (error) {
+        notifyError('恢复失败', error?.response?.data?.error || '恢复默认壁纸失败')
+      }
     }
 
     /**
@@ -423,10 +529,19 @@ export default {
       qrcodeUrl,
       changePath,
       copyUrl,
+      requestLogout,
+      triggerWallpaperUpload,
+      handleWallpaperChange,
+      handleClearWallpaper,
+      wallpaperDataUrl,
+      hasWallpaper,
+      wallpaperInputRef,
       // 主题设置
       theme,
       toggleTheme,
       setTheme,
+      animationMode,
+      setAnimationMode,
       // 密码修改
       showChangePasswordDialog,
       passwordForm,
@@ -639,6 +754,27 @@ code {
   transform: translateY(0);
 }
 
+.setting-item-logout {
+  margin-top: 6px;
+}
+
+.btn-logout {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-logout:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+}
+
 /* 模态框样式 */
 .modal-overlay {
   position: fixed;
@@ -848,6 +984,57 @@ code {
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
 }
 
+.setting-item-wallpaper {
+  align-items: flex-start;
+}
+
+.wallpaper-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-clear-wallpaper {
+  padding: 6px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.2s ease;
+}
+
+.btn-clear-wallpaper:hover {
+  border-color: #9ca3af;
+  background: #f9fafb;
+}
+
+.wallpaper-preview-wrap {
+  margin-top: 6px;
+  margin-bottom: 10px;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  padding: 8px;
+  background: #f8fbff;
+}
+
+.wallpaper-preview {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: 116px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 6px;
+  border: 1px solid #c8d8f0;
+}
+
+.wallpaper-input {
+  display: none;
+}
+
 /* 支持深色模式的样式 */
 :root.dark-mode .settings {
   background-color: var(--bg-primary);
@@ -885,6 +1072,26 @@ code {
 :root.dark-mode .theme-btn:hover {
   border-color: #667eea;
   background-color: rgba(102, 126, 234, 0.1);
+}
+
+:root.dark-mode .btn-clear-wallpaper {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+:root.dark-mode .btn-clear-wallpaper:hover {
+  border-color: #667eea;
+  background-color: rgba(102, 126, 234, 0.12);
+}
+
+:root.dark-mode .wallpaper-preview-wrap {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
+}
+
+:root.dark-mode .wallpaper-preview {
+  border-color: var(--border-color);
 }
 
 :root.dark-mode .hint {

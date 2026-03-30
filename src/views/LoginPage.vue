@@ -114,6 +114,7 @@ export default {
       loading.value = true
 
       try {
+        const currentDeviceName = `${getDeviceType()} - ${new Date().toLocaleDateString()}`
         const response = await fetch('/api/auth/login', {
           method: 'POST',
           headers: {
@@ -121,7 +122,7 @@ export default {
           },
           body: JSON.stringify({
             password: password.value,
-            deviceName: `${getDeviceType()} - ${new Date().toLocaleDateString()}`
+            deviceName: currentDeviceName
           })
         })
 
@@ -163,8 +164,9 @@ export default {
           throw new Error(data?.error || '登录失败：token 未生成')
         }
 
-        // 保存 token
+        // 保存 token 和设备名称
         localStorage.setItem('webos_token', data.token)
+        localStorage.setItem('webos_device_name', currentDeviceName)
         
         if (rememberMe.value) {
           localStorage.setItem('webos_remember_device', 'true')

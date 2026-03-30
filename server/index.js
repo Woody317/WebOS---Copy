@@ -19,6 +19,11 @@ const __dirname = path.dirname(__filename)
 const app = express()
 const PORT = process.env.PORT || 3000
 
+const VIRTUAL_IFACE_REGEX = /(virtual|vmware|vbox|docker|hyper-v|vethernet|loopback|tailscale|zerotier|tap|tun|bridge)/i
+const WIFI_IFACE_REGEX = /(wi-?fi|wlan|wireless|airport|wl)/i
+const ETHERNET_IFACE_REGEX = /(ethernet|^eth\d*|^en\d*|^enp\d*|^ens\d*|^eno\d*|lan)/i
+const MOBILE_IFACE_REGEX = /(wwan|cell|mobile|lte|4g|5g)/i
+
 // 获取共享文件夹路径
 const sharedPath = process.argv[2] || path.join(os.homedir(), 'WebOS-Shared')
 
@@ -59,22 +64,60 @@ app.use('/api/tasks', authenticate, tasksRoutes)
 // 每日挑战 API 路由（需要认证）
 app.use('/api/challenges', authenticate, challengesRoutes)
 
-// 服务器信息 API
-app.get('/api/server-info', (req, res) => {
+const classifyInterfaceType = (name = '') => {
+  if (WIFI_IFACE_REGEX.test(name)) return 'wifi'
+  if (ETHERNET_IFACE_REGEX.test(name)) return 'ethernet'
+  if (MOBILE_IFACE_REGEX.test(name)) return 'cellular'
+  return 'unknown'
+}
+
+const scoreInterface = (name = '') => {
+  let score = 10
+  if (VIRTUAL_IFACE_REGEX.test(name)) score -= 100
+
+  const type = classifyInterfaceType(name)
+  if (type === 'wifi') score += 80
+  if (type === 'ethernet') score += 60
+  if (type === 'cellular') score += 40
+
+  return score
+}
+
+const resolveNetworkSnapshot = () => {
   const interfaces = os.networkInterfaces()
-  let ip = 'localhost'
-  
-  for (const name of Object.keys(interfaces)) {
-    for (const iface of interfaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        ip = iface.address
-        break
-      }
+  const candidates = []
+
+  for (const [name, list] of Object.entries(interfaces)) {
+    for (const iface of list || []) {
+      if (iface.family !== 'IPv4' || iface.internal) continue
+      candidates.push({
+        name,
+        ip: iface.address,
+        mac: iface.mac,
+        type: classifyInterfaceType(name),
+        score: scoreInterface(name)
+      })
     }
   }
 
+  candidates.sort((a, b) => b.score - a.score)
+  const primary = candidates[0] || null
+
+  return {
+    ip: primary?.ip || 'localhost',
+    interfaceName: primary?.name || 'unknown',
+    interfaceType: primary?.type || 'unknown'
+  }
+}
+
+// 服务器信息 API
+app.get('/api/server-info', (req, res) => {
+  const network = resolveNetworkSnapshot()
+
   res.json({
-    ip: ip,
+    ip: network.ip,
+    interfaceName: network.interfaceName,
+    interfaceType: network.interfaceType,
     port: PORT,
     hostname: os.hostname(),
     platform: os.platform(),

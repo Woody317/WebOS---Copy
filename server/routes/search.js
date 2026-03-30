@@ -20,7 +20,7 @@ export default function searchRoutes(sharedPath) {
    */
   router.get('/', async (req, res) => {
     try {
-      const query = req.query.q || ''
+      const query = String(req.query.q || '').trim()
       const limit = Math.min(parseInt(req.query.limit) || 50, 200)
 
       if (!query || query.trim().length === 0) {
@@ -90,6 +90,7 @@ async function searchFiles(startPath, currentPath, query, results, limit) {
 
   try {
     const entries = await fs.readdir(currentPath, { withFileTypes: true })
+    const normalizedQuery = String(query || '').toLowerCase()
 
     for (const entry of entries) {
       if (results.length >= limit) {
@@ -106,9 +107,10 @@ async function searchFiles(startPath, currentPath, query, results, limit) {
       const displayPath = '/' + relativePath.split(path.sep).join('/')
 
       // 匹配搜索条件
-      const nameMatches = entry.name.toLowerCase().includes(query.toLowerCase())
+      const nameMatches = entry.name.toLowerCase().includes(normalizedQuery)
+      const pathMatches = displayPath.toLowerCase().includes(normalizedQuery)
 
-      if (nameMatches) {
+      if (nameMatches || pathMatches) {
         // 获取文件信息
         const stats = await fs.stat(fullPath)
         

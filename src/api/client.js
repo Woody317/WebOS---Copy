@@ -247,6 +247,32 @@ export const fileAPI = {
 
     // 返回关闭函数
     return () => eventSource.close()
+  },
+
+  /**
+   * 获取当前桌面壁纸信息
+   */
+  getWallpaper() {
+    return apiClient.get('/files/wallpaper')
+  },
+
+  /**
+   * 上传并替换桌面壁纸
+   */
+  uploadWallpaper(file) {
+    const formData = new FormData()
+    formData.append('wallpaper', file)
+
+    return apiClient.post('/files/wallpaper', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
+  /**
+   * 清除桌面壁纸并恢复默认
+   */
+  clearWallpaper() {
+    return apiClient.delete('/files/wallpaper')
   }
 }
 
@@ -255,9 +281,9 @@ export const fileAPI = {
  */
 export const searchAPI = {
   async search(query, limit = 50) {
-    const response = await request.get(`/api/search`, {
+    const response = await apiClient.get('/search', {
       params: {
-        q: query,
+        q: String(query || '').trim(),
         limit
       }
     })
