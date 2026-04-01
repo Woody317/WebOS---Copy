@@ -332,7 +332,22 @@
           </div>
           <div class="form-row">
             <label class="form-label">截止时间（HH:MM）</label>
-            <input v-model="taskForm.deadline" type="time" class="form-input" />
+            <div class="time-input-wrap">
+              <input
+                ref="deadlineInputRef"
+                v-model="taskForm.deadline"
+                type="time"
+                class="form-input"
+              />
+              <button
+                class="time-picker-btn"
+                type="button"
+                aria-label="选择截止时间"
+                @click="openTimePicker('deadline')"
+              >
+                ⏱
+              </button>
+            </div>
           </div>
           <div class="form-row form-row-inline">
             <label class="form-label">提醒时间</label>
@@ -341,12 +356,24 @@
                 <input type="checkbox" v-model="taskForm.remindEnabled" />
                 开启提醒
               </label>
-              <input
-                v-model="taskForm.remindTime"
-                type="time"
-                class="form-input small"
-                :disabled="!taskForm.remindEnabled"
-              />
+              <div class="time-input-wrap small">
+                <input
+                  ref="remindTimeInputRef"
+                  v-model="taskForm.remindTime"
+                  type="time"
+                  class="form-input small"
+                  :disabled="!taskForm.remindEnabled"
+                />
+                <button
+                  class="time-picker-btn"
+                  type="button"
+                  aria-label="选择提醒时间"
+                  :disabled="!taskForm.remindEnabled"
+                  @click="openTimePicker('remind')"
+                >
+                  ⏱
+                </button>
+              </div>
             </div>
           </div>
           <div class="form-row">
@@ -841,6 +868,8 @@ export default {
       points: 1,
       description: ''
     })
+    const deadlineInputRef = ref(null)
+    const remindTimeInputRef = ref(null)
 
     let saveTimer = null
 
@@ -1358,6 +1387,23 @@ export default {
       showTaskDialog.value = false
     }
 
+    function openTimePicker(kind) {
+      const input = kind === 'remind' ? remindTimeInputRef.value : deadlineInputRef.value
+      if (!input || input.disabled) return
+
+      if (typeof input.showPicker === 'function') {
+        try {
+          input.showPicker()
+          return
+        } catch (error) {
+          // Fallback to focus when showPicker is blocked.
+        }
+      }
+
+      input.focus()
+      input.click()
+    }
+
     function isDateInPast(dateStr) {
       const today = new Date()
       const todayStrVal = formatDate(today)
@@ -1606,6 +1652,8 @@ export default {
       worldStripRef,
       showTaskDialog,
       taskForm,
+      deadlineInputRef,
+      remindTimeInputRef,
       showTaskDetailDialog,
       detailTask,
       editingTask,
@@ -1617,6 +1665,7 @@ export default {
       priorityClass,
       openTaskModal,
       closeTaskModal,
+      openTimePicker,
       submitTask,
       openTaskDetail,
       closeTaskDetailDialog,
@@ -2000,8 +2049,8 @@ export default {
   padding: 4px;
   border-radius: 8px;
   cursor: pointer;
-  border: 1.5px solid transparent;
-  background: rgba(255, 255, 255, 0.03);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.04);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2013,12 +2062,14 @@ export default {
 }
 
 .calendar-day.today {
-  border-color: #111;
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
 }
 
 .calendar-day.selected {
-  border-color: rgba(148, 163, 184, 0.9);
-  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.6);
+  border-color: rgba(255, 255, 255, 0.98);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45), 0 8px 16px rgba(4, 8, 16, 0.28);
 }
 
 .calendar-day.has-tasks .day-number {
@@ -2046,8 +2097,29 @@ export default {
 }
 
 .calendar-day.today.selected {
-  border-color: #111;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.62), 0 0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.tf-root.theme-light .calendar-day {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.02);
+}
+
+.tf-root.theme-light .calendar-day.today {
+  border-color: rgba(15, 23, 42, 0.72);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+.tf-root.theme-light .calendar-day.selected {
+  border-color: rgba(59, 130, 246, 0.76);
+  background: rgba(59, 130, 246, 0.12);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+}
+
+.tf-root.theme-light .calendar-day.today.selected {
+  border-color: rgba(29, 78, 216, 0.86);
+  box-shadow: 0 0 0 1px rgba(29, 78, 216, 0.45);
 }
 
 .day-number {
@@ -2547,9 +2619,9 @@ export default {
   width: 420px;
   max-width: calc(100% - 40px);
   border-radius: 12px;
-  /* 固定为纯白底 + 黑色文字，不透明 */
-  background: #ffffff;
-  color: #000000;
+  background: var(--modal-background);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
   box-shadow: 0 18px 45px rgba(0, 0, 0, 0.4);
   padding: 14px 16px;
 }
@@ -2595,6 +2667,64 @@ export default {
   background: var(--input-background);
   padding: 5px 8px;
   font-size: 13px;
+}
+
+.form-input[type='time'] {
+  color: var(--text-color);
+  color-scheme: dark;
+  padding-right: 34px;
+}
+
+.form-input[type='time']::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tf-root.theme-light .form-input[type='time'] {
+  color-scheme: light;
+}
+
+.time-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.time-input-wrap.small {
+  width: auto;
+}
+
+.time-picker-btn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(214, 225, 241, 0.45);
+  background: rgba(215, 226, 244, 0.16);
+  color: #f4f8ff;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.time-picker-btn:hover {
+  filter: brightness(1.12);
+}
+
+.time-picker-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tf-root.theme-light .time-picker-btn {
+  border-color: rgba(71, 85, 105, 0.36);
+  background: rgba(71, 85, 105, 0.08);
+  color: #1e293b;
 }
 
 .form-input.small {

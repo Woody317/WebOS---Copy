@@ -220,10 +220,10 @@ export default defineComponent({
   gap: 12px;
   padding: 14px 16px;
   margin-bottom: 12px;
-  background: rgba(255, 255, 255, 0.98);
+  background: var(--modal-background);
   border-radius: 10px;
   box-shadow: 
-    0 16px 40px rgba(0, 0, 0, 0.12),
+    0 16px 40px var(--shadow-color),
     0 0 1px rgba(0, 0, 0, 0.08);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -232,7 +232,7 @@ export default defineComponent({
   max-width: 420px;
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--border-color);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   animation: slideInRight 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -250,8 +250,8 @@ export default defineComponent({
 
 .notification:hover {
   box-shadow: 
-    0 20px 50px rgba(0, 0, 0, 0.15),
-    0 0 1px rgba(0, 0, 0, 0.1);
+    0 20px 50px rgba(0, 0, 0, 0.22),
+    0 0 1px rgba(0, 0, 0, 0.15);
 }
 
 .notification-icon {
@@ -270,14 +270,14 @@ export default defineComponent({
 
 .notification-title {
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-color);
   font-size: 14px;
   margin-bottom: 4px;
   letter-spacing: 0.3px;
 }
 
 .notification-message {
-  color: #6b7280;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.45;
   margin: 0;
@@ -286,7 +286,7 @@ export default defineComponent({
 .notification-close {
   background: transparent;
   border: none;
-  color: #d1d5db;
+  color: var(--text-tertiary);
   cursor: pointer;
   font-size: 16px;
   padding: 4px 4px;
@@ -303,12 +303,12 @@ export default defineComponent({
 }
 
 .notification-close:hover {
-  background: rgba(0, 0, 0, 0.08);
-  color: #374151;
+  background: var(--bg-highlight-light);
+  color: var(--text-color);
 }
 
 .notification-close:active {
-  background: rgba(0, 0, 0, 0.12);
+  background: var(--bg-highlight-very-light);
 }
 
 .notification-progress {
@@ -327,39 +327,6 @@ export default defineComponent({
   }
   to {
     width: 0%;
-  }
-}
-
-/* 深色模式支持 */
-@media (prefers-color-scheme: dark) {
-  .notification {
-    background: rgba(31, 41, 55, 0.95);
-    border-color: rgba(255, 255, 255, 0.1);
-    box-shadow: 
-      0 16px 40px rgba(0, 0, 0, 0.4),
-      0 0 1px rgba(0, 0, 0, 0.3);
-  }
-
-  .notification-title {
-    color: #e5e7eb;
-    letter-spacing: 0.3px;
-  }
-
-  .notification-message {
-    color: #9ca3af;
-  }
-
-  .notification-close {
-    color: #6b7280;
-  }
-
-  .notification-close:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #d1d5db;
-  }
-
-  .notification-close:active {
-    background: rgba(255, 255, 255, 0.15);
   }
 }
 

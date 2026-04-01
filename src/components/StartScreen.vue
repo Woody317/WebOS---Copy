@@ -53,6 +53,21 @@
             <circle class="stroke" cx="12" cy="12" r="7.2" />
           </svg>
 
+          <svg v-else-if="tile.key === 'calculator'" viewBox="0 0 24 24" fill="none">
+            <rect class="stroke" x="4" y="3.5" width="16" height="17" rx="2.8" />
+            <rect class="stroke" x="7" y="6" width="10" height="3.6" rx="1" />
+            <path class="stroke" d="M8 12.2h2.4M8 15.6h2.4M8 19h2.4" />
+            <path class="stroke" d="M12.8 12.2h3.2M12.8 15.6h3.2M12.8 19h3.2" />
+          </svg>
+
+          <svg v-else-if="tile.key === 'checklist'" viewBox="0 0 24 24" fill="none">
+            <rect class="stroke" x="4" y="3.6" width="16" height="16.8" rx="2.4" />
+            <path class="stroke" d="M8 8.8h8M8 12.2h8M8 15.6h8" />
+            <path class="stroke" d="m6.2 8.8 0.8 0.8 1.2-1.4" />
+            <path class="stroke" d="m6.2 12.2 0.8 0.8 1.2-1.4" />
+            <path class="stroke" d="m6.2 15.6 0.8 0.8 1.2-1.4" />
+          </svg>
+
           <svg v-else viewBox="0 0 24 24" fill="none">
             <rect class="stroke" x="4" y="5" width="16" height="15" rx="2.2" />
             <path class="stroke" d="M4 9h16M8 3.8v2.4M16 3.8v2.4" />
@@ -143,7 +158,9 @@ const tileMeta = (key) => {
     search: 'SR-03',
     devices: 'DV-04',
     settings: 'ST-05',
-    taskflow: 'TF-06'
+    taskflow: 'TF-06',
+    calculator: 'CL-07',
+    checklist: 'CK-08'
   }
   return map[key] || 'WS-00'
 }
@@ -464,6 +481,12 @@ onBeforeUnmount(() => {
   --tone-main: #74d7dc;
   --tone-deep: #3e95b7;
   --tone-glow: rgba(116, 215, 220, 0.44);
+}
+
+.tone-amber {
+  --tone-main: #ffb14a;
+  --tone-deep: #d97b11;
+  --tone-glow: rgba(255, 177, 74, 0.46);
 }
 
 .wallpaper-input {

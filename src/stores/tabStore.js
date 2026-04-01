@@ -156,6 +156,12 @@ export const useTabStore = defineStore('tabStore', {
     },
     openTaskflowTab(name = '任务日历') {
       return this.openSingletonTab('taskflow', { name, icon: '📅' })
+    },
+    openCalculatorTab(name = '计算器') {
+      return this.openSingletonTab('calculator', { name, icon: '🧮' })
+    },
+    openChecklistTab(name = '检查清单') {
+      return this.openSingletonTab('checklist', { name, icon: '✅' })
     }
   }
 })

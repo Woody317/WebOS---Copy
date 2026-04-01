@@ -143,13 +143,14 @@ defineExpose({
 }
 
 .dialog-container {
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--modal-background);
   backdrop-filter: blur(40px);
   -webkit-backdrop-filter: blur(40px);
   border-radius: 16px;
   box-shadow: 
-    0 20px 60px rgba(0, 0, 0, 0.3),
+    0 20px 60px rgba(0, 0, 0, 0.35),
     0 0 1px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border-color);
   width: 90%;
   max-width: 400px;
   padding: 24px;
@@ -172,7 +173,7 @@ defineExpose({
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #1d1d1f;
+  color: var(--text-color);
   flex: 1;
 }
 
@@ -184,7 +185,7 @@ defineExpose({
   margin: 0;
   font-size: 14px;
   line-height: 1.6;
-  color: #424245;
+  color: var(--text-secondary);
 }
 
 .dialog-footer {
@@ -205,12 +206,12 @@ defineExpose({
 }
 
 .dialog-button-cancel {
-  background: rgba(0, 0, 0, 0.06);
-  color: #1d1d1f;
+  background: var(--bg-highlight-light);
+  color: var(--text-color);
 }
 
 .dialog-button-cancel:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-highlight-very-light);
 }
 
 .dialog-button-cancel:active {
@@ -281,27 +282,4 @@ defineExpose({
   }
 }
 
-/* 深色模式适配 */
-@media (prefers-color-scheme: dark) {
-  .dialog-container {
-    background: rgba(30, 30, 30, 0.95);
-  }
-  
-  .dialog-title {
-    color: #f5f5f7;
-  }
-  
-  .dialog-message {
-    color: #a1a1a6;
-  }
-  
-  .dialog-button-cancel {
-    background: rgba(255, 255, 255, 0.1);
-    color: #f5f5f7;
-  }
-  
-  .dialog-button-cancel:hover {
-    background: rgba(255, 255, 255, 0.15);
-  }
-}
 </style>

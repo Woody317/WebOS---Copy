@@ -67,6 +67,20 @@
         <TaskFlowApp />
       </section>
 
+      <section
+        v-else-if="activeTab?.type === 'calculator'"
+        :class="['pane', 'pane-calculator', calculatorPaneClass]"
+      >
+        <template v-if="!calculatorMiniMode">
+          <CalculatorApp :mini-mode="false" @toggle-mini-mode="toggleCalculatorMiniMode" />
+        </template>
+        <div v-else class="calculator-mini-note">计算器已进入小窗模式，可切换到其他应用继续使用。</div>
+      </section>
+
+      <section v-else-if="activeTab?.type === 'checklist'" class="pane pane-checklist">
+        <ChecklistApp />
+      </section>
+
       <section v-else-if="activeTab?.type === 'editor'" class="pane">
         <FileEditor
           v-if="currentEditorSession"
@@ -79,6 +93,24 @@
           <p>从文件浏览或搜索中打开一个文件即可编辑</p>
         </div>
       </section>
+    </div>
+
+    <div
+      v-if="calculatorMiniMode"
+      ref="calculatorFloatRef"
+      class="calculator-float"
+      :class="{ dragging: calculatorDragging }"
+      :style="calculatorFloatStyle"
+    >
+      <div class="calculator-float-bar" @pointerdown="startCalculatorDrag">
+        <span class="calculator-float-title">CALCULATOR · 小窗模式</span>
+        <button class="calculator-float-btn" type="button" @click.stop="disableCalculatorMiniMode">
+          还原
+        </button>
+      </div>
+      <div class="calculator-float-content">
+        <CalculatorApp :mini-mode="true" @toggle-mini-mode="toggleCalculatorMiniMode" />
+      </div>
     </div>
 
     <div v-if="previewFile" class="preview-modal">
@@ -113,7 +145,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, reactive, watch, onBeforeUnmount } from 'vue'
+import { ref, onMounted, computed, reactive, watch, onBeforeUnmount, nextTick } from 'vue'
 import LoginPage from './views/LoginPage.vue'
 import FileExplorer from './components/FileExplorer.vue'
 import FileEditor from './components/FileEditor.vue'
@@ -125,6 +157,8 @@ import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
 import Settings from './components/Settings.vue'
 import TaskFlowApp from './components/TaskFlowApp.vue'
+import CalculatorApp from './components/CalculatorApp.vue'
+import ChecklistApp from './components/ChecklistApp.vue'
 import TabBar from './components/TabBar.vue'
 import DesktopTaskbar from './components/DesktopTaskbar.vue'
 import StartScreen from './components/StartScreen.vue'
@@ -150,6 +184,8 @@ export default {
     SearchPage,
     Settings,
     TaskFlowApp,
+    CalculatorApp,
+    ChecklistApp,
     TabBar,
     DesktopTaskbar,
     StartScreen
@@ -171,6 +207,7 @@ export default {
     const isElectron = ref(false)
     const previewFile = ref(null)
     const taskReminder = ref(null)
+    const reminderQueue = ref([])
     const notificationSystemRef = ref(null)
     const confirmDialogRef = ref(null)
     const editorSessions = reactive({})
@@ -180,19 +217,35 @@ export default {
     const deviceName = ref('WebOS Device')
     const hubOrigin = ref({ x: null, y: null })
 
+    const calculatorMiniMode = ref(false)
+    const calculatorFloatRef = ref(null)
+    const calculatorPosition = ref({ x: 84, y: 96 })
+    const calculatorDragging = ref(false)
+    const calculatorDragOffset = ref({ x: 0, y: 0 })
+
     const startTiles = [
       { key: 'files', label: '文件浏览', appName: 'FILE BROWSER', tone: 'emerald' },
       { key: 'editor', label: '文本编辑', appName: 'TEXT EDITOR', tone: 'blue' },
       { key: 'search', label: '文件搜索', appName: 'SEARCH CONSOLE', tone: 'orange' },
       { key: 'devices', label: '设备管理', appName: 'DEVICE MANAGER', tone: 'cyan' },
       { key: 'settings', label: '系统设置', appName: 'SYSTEM SETTINGS', tone: 'purple' },
-      { key: 'taskflow', label: '任务日历', appName: 'TASKFLOW CALENDAR', tone: 'red' }
+      { key: 'taskflow', label: '任务日历', appName: 'TASKFLOW CALENDAR', tone: 'red' },
+      { key: 'calculator', label: '计算器', appName: 'CALCULATOR', tone: 'amber' },
+      { key: 'checklist', label: '检查清单', appName: 'CHECKLIST', tone: 'cyan' }
     ]
 
     const activeTab = computed(() => tabStore.activeTab)
     const taskflowPaneClass = computed(() =>
       theme.value === 'light' ? 'pane-taskflow-light' : 'pane-taskflow-dark'
     )
+    const calculatorPaneClass = computed(() =>
+      theme.value === 'light' ? 'pane-calculator-light' : 'pane-calculator-dark'
+    )
+
+    const calculatorFloatStyle = computed(() => ({
+      left: `${calculatorPosition.value.x}px`,
+      top: `${calculatorPosition.value.y}px`
+    }))
 
     const appContainerStyle = computed(() => {
       const wallpaper = wallpaperDataUrl.value
@@ -228,6 +281,25 @@ export default {
     let reminderTimer = null
     const REMINDER_FILE_PATH = '/taskflow-reminders.json'
 
+    const enqueueTaskReminders = (reminders) => {
+      if (!Array.isArray(reminders) || reminders.length === 0) return
+
+      const existingIds = new Set(reminderQueue.value.map((item) => item.id))
+      if (taskReminder.value?.id) {
+        existingIds.add(taskReminder.value.id)
+      }
+
+      reminders.forEach((item) => {
+        if (!item?.id || existingIds.has(item.id)) return
+        reminderQueue.value.push(item)
+        existingIds.add(item.id)
+      })
+
+      if (!taskReminder.value && reminderQueue.value.length > 0) {
+        taskReminder.value = reminderQueue.value.shift()
+      }
+    }
+
     const startTaskReminderWatcher = () => {
       if (reminderTimer) {
         clearInterval(reminderTimer)
@@ -241,7 +313,7 @@ export default {
           const tasks = state.tasks || {}
           const now = new Date()
 
-          let found = null
+          const dueReminders = []
 
           Object.values(tasks).forEach((t) => {
             if (!t || !t.remindTime || t.reminded || t.completed) return
@@ -250,15 +322,26 @@ export default {
             const remindStr = `${dateStr}T${t.remindTime}`
             const remindAt = new Date(remindStr)
             if (Number.isNaN(remindAt.getTime())) return
-            if (remindAt <= now && !found) {
-              found = { id: t.id, name: t.name, date: dateStr, time: t.remindTime }
+            if (remindAt <= now) {
+              dueReminders.push({
+                id: t.id,
+                name: t.name,
+                date: dateStr,
+                time: t.remindTime,
+                remindAt: remindAt.getTime()
+              })
               t.reminded = true
             }
           })
 
-          if (found) {
+          if (dueReminders.length > 0) {
             await fileAPI.writeFile(REMINDER_FILE_PATH, JSON.stringify(state, null, 2))
-            taskReminder.value = found
+
+            const orderedReminders = dueReminders
+              .sort((a, b) => a.remindAt - b.remindAt)
+              .map(({ remindAt, ...rest }) => rest)
+
+            enqueueTaskReminders(orderedReminders)
           }
         } catch (error) {
           // 文件不存在或解析失败时静默忽略
@@ -313,6 +396,7 @@ export default {
     onMounted(async () => {
       initTheme()
       initAnimationMode()
+      window.addEventListener('resize', syncCalculatorPositionOnResize)
 
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
@@ -350,6 +434,8 @@ export default {
         clearInterval(reminderTimer)
         reminderTimer = null
       }
+      stopCalculatorDrag()
+      window.removeEventListener('resize', syncCalculatorPositionOnResize)
       window.removeEventListener('logout', logoutListener)
     })
 
@@ -375,6 +461,93 @@ export default {
 
     const openTaskflowTab = () => {
       tabStore.openTaskflowTab('任务日历')
+    }
+
+    const openCalculatorTab = () => {
+      tabStore.openCalculatorTab('计算器')
+    }
+
+    const openChecklistTab = () => {
+      tabStore.openChecklistTab('检查清单')
+    }
+
+    const clampCalculatorPosition = (x, y) => {
+      const shell = calculatorFloatRef.value
+      const shellWidth = shell?.offsetWidth || 400
+      const shellHeight = shell?.offsetHeight || 680
+      const margin = 10
+      const maxX = Math.max(margin, window.innerWidth - shellWidth - margin)
+      const maxY = Math.max(margin, window.innerHeight - shellHeight - margin)
+
+      return {
+        x: Math.min(Math.max(x, margin), maxX),
+        y: Math.min(Math.max(y, margin), maxY)
+      }
+    }
+
+    const updateCalculatorPosition = (x, y) => {
+      calculatorPosition.value = clampCalculatorPosition(x, y)
+    }
+
+    const onCalculatorDragMove = (event) => {
+      if (!calculatorDragging.value) return
+      updateCalculatorPosition(
+        event.clientX - calculatorDragOffset.value.x,
+        event.clientY - calculatorDragOffset.value.y
+      )
+    }
+
+    const stopCalculatorDrag = () => {
+      if (!calculatorDragging.value) return
+      calculatorDragging.value = false
+      window.removeEventListener('pointermove', onCalculatorDragMove)
+      window.removeEventListener('pointerup', stopCalculatorDrag)
+    }
+
+    const startCalculatorDrag = (event) => {
+      if (event.button !== 0) return
+
+      const shell = calculatorFloatRef.value
+      if (!shell) return
+
+      const rect = shell.getBoundingClientRect()
+      calculatorDragOffset.value = {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top
+      }
+
+      calculatorDragging.value = true
+      window.addEventListener('pointermove', onCalculatorDragMove)
+      window.addEventListener('pointerup', stopCalculatorDrag)
+    }
+
+    const syncCalculatorPositionOnResize = () => {
+      if (!calculatorMiniMode.value) return
+      const { x, y } = calculatorPosition.value
+      updateCalculatorPosition(x, y)
+    }
+
+    const enableCalculatorMiniMode = async () => {
+      calculatorMiniMode.value = true
+      await nextTick()
+
+      const shell = calculatorFloatRef.value
+      const shellWidth = shell?.offsetWidth || 400
+      const rightAligned = window.innerWidth - shellWidth - 28
+      updateCalculatorPosition(rightAligned, calculatorPosition.value.y)
+    }
+
+    const disableCalculatorMiniMode = () => {
+      stopCalculatorDrag()
+      calculatorMiniMode.value = false
+    }
+
+    const toggleCalculatorMiniMode = () => {
+      if (calculatorMiniMode.value) {
+        disableCalculatorMiniMode()
+      } else {
+        enableCalculatorMiniMode()
+      }
     }
 
     const openEditorTab = (filePath = '', name = '新编辑器') => {
@@ -403,6 +576,12 @@ export default {
           break
         case 'taskflow':
           openTaskflowTab()
+          break
+        case 'calculator':
+          openCalculatorTab()
+          break
+        case 'checklist':
+          openChecklistTab()
           break
         default:
           break
@@ -476,6 +655,11 @@ export default {
     }
 
     const closeTaskReminder = () => {
+      if (reminderQueue.value.length > 0) {
+        taskReminder.value = reminderQueue.value.shift()
+        return
+      }
+
       taskReminder.value = null
     }
 
@@ -565,9 +749,14 @@ export default {
       animationMode,
       deviceName,
       hubOrigin,
+      calculatorMiniMode,
+      calculatorFloatRef,
+      calculatorDragging,
+      calculatorFloatStyle,
       appContainerStyle,
       activeTab,
       taskflowPaneClass,
+      calculatorPaneClass,
       currentEditorSession,
       startTiles,
       navigatePath,
@@ -576,6 +765,11 @@ export default {
       openDevicesTab,
       openSettingsTab,
       openTaskflowTab,
+      openCalculatorTab,
+      openChecklistTab,
+      toggleCalculatorMiniMode,
+      disableCalculatorMiniMode,
+      startCalculatorDrag,
       openEditorTab,
       handleTileOpen,
       openFile,
@@ -656,6 +850,83 @@ export default {
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+.pane-calculator {
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pane-calculator.pane-calculator-light {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.1);
+}
+
+.pane-calculator.pane-calculator-dark {
+  background: rgba(8, 16, 31, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.calculator-mini-note {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--text-color);
+  font-size: 14px;
+  opacity: 0.86;
+}
+
+.calculator-float {
+  position: fixed;
+  z-index: 12050;
+  width: min(420px, calc(100vw - 20px));
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+
+.calculator-float-bar {
+  height: 38px;
+  padding: 0 8px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(10, 18, 36, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  cursor: grab;
+  user-select: none;
+}
+
+.calculator-float.dragging .calculator-float-bar {
+  cursor: grabbing;
+}
+
+.calculator-float-title {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: rgba(236, 244, 255, 0.86);
+}
+
+.calculator-float-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f8fbff;
+  border-radius: 999px;
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.calculator-float-btn:hover {
+  filter: brightness(1.08);
+}
+
+.calculator-float-content {
+  height: min(700px, calc(100vh - 74px));
+  background: rgba(7, 13, 24, 0.88);
+}
+
 .pane > * {
   height: 100%;
 }
@@ -713,8 +984,9 @@ export default {
   width: 360px;
   max-width: calc(100% - 40px);
   border-radius: 14px;
-  background: #ffffff;
-  color: #000000;
+  background: var(--modal-background);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   padding: 16px 18px 14px;
 }
@@ -757,8 +1029,9 @@ export default {
 }
 
 .btn-secondary {
-  border: 1px solid #d4d4d8;
-  background: #f4f4f5;
+  border: 1px solid var(--border-color);
+  background: var(--bg-highlight-light);
+  color: var(--text-color);
 }
 
 .btn-primary:hover,
@@ -780,6 +1053,10 @@ export default {
   .pane {
     height: auto;
     min-height: 58vh;
+  }
+
+  .calculator-float {
+    width: calc(100vw - 12px);
   }
 }
 </style>

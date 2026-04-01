@@ -562,7 +562,7 @@ export default {
 .settings {
   height: 100%;
   overflow-y: auto;
-  background-color: #fafafa;
+  background-color: var(--bg-primary);
   padding: 0;
 }
 
@@ -573,31 +573,31 @@ export default {
 }
 
 .settings-section {
-  background-color: white;
+  background-color: var(--bg-secondary);
   border-radius: 8px;
   padding: 20px;
   margin-bottom: 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px var(--shadow-color);
 }
 
 .settings-section h2 {
   margin: 0 0 16px 0;
   font-size: 24px;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .settings-section h3 {
   margin: 0 0 12px 0;
   font-size: 16px;
   color: #667eea;
-  border-bottom: 2px solid #e8eaf6;
+  border-bottom: 2px solid var(--border-color);
   padding-bottom: 8px;
 }
 
 .settings-section h4 {
   margin: 12px 0 8px 0;
   font-size: 13px;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .setting-item {
@@ -611,7 +611,7 @@ export default {
 .setting-item label,
 .label {
   font-weight: 500;
-  color: #666;
+  color: var(--text-secondary);
   min-width: 100px;
 }
 
@@ -619,12 +619,12 @@ export default {
 code {
   flex: 1;
   padding: 8px 12px;
-  background-color: #f5f5f5;
-  border: 1px solid #ddd;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-family: 'Monaco', 'Menlo', monospace;
   font-size: 12px;
-  color: #333;
+  color: var(--text-primary);
   word-break: break-all;
 }
 
@@ -654,13 +654,13 @@ code {
 .hint {
   margin: 8px 0 0 0;
   font-size: 12px;
-  color: #999;
+  color: var(--text-tertiary);
   font-style: italic;
 }
 
 .value {
   flex: 1;
-  color: #333;
+  color: var(--text-primary);
 }
 
 .help-content ul,
@@ -683,7 +683,7 @@ code {
 
 .tip {
   padding: 12px;
-  background-color: #f0f7ff;
+  background-color: var(--bg-highlight-subtle);
   border-left: 3px solid #667eea;
   border-radius: 4px;
   font-size: 12px;
@@ -698,7 +698,7 @@ code {
 .qrcode-section {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid #e8eaf6;
+  border-top: 1px solid var(--border-color);
 }
 
 .qrcode-section h4 {
@@ -711,9 +711,9 @@ code {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background-color: #f9f9f9;
+  background-color: var(--bg-tertiary);
   border-radius: 8px;
-  border: 1px solid #e8eaf6;
+  border: 1px solid var(--border-color);
 }
 
 .qrcode-img {
@@ -722,13 +722,13 @@ code {
   border: 2px solid #667eea;
   border-radius: 8px;
   padding: 8px;
-  background-color: white;
+  background-color: var(--bg-secondary);
 }
 
 .qrcode-hint {
   margin: 0;
   font-size: 12px;
-  color: #999;
+  color: var(--text-tertiary);
   text-align: center;
 }
 
@@ -782,7 +782,7 @@ code {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--modal-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -790,9 +790,11 @@ code {
 }
 
 .modal-dialog {
-  background: white;
+  background: var(--modal-background);
+  color: var(--text-primary);
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-color);
   width: 90%;
   max-width: 400px;
   overflow: hidden;
@@ -803,7 +805,7 @@ code {
   justify-content: space-between;
   align-items: center;
   padding: 20px;
-  border-bottom: 1px solid #e8eaf6;
+  border-bottom: 1px solid var(--border-color);
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
 }
@@ -842,8 +844,8 @@ code {
   display: flex;
   gap: 12px;
   padding: 16px 20px;
-  border-top: 1px solid #e8eaf6;
-  background-color: #f9f9f9;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-tertiary);
 }
 
 .form-group {
@@ -855,7 +857,7 @@ code {
 .form-group label {
   font-size: 13px;
   font-weight: 500;
-  color: #666;
+  color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
@@ -868,9 +870,11 @@ code {
 .password-input-group input {
   flex: 1;
   padding: 10px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--input-border);
   border-radius: 6px;
   font-size: 14px;
+  background-color: var(--input-bg);
+  color: var(--text-primary);
   outline: none;
   transition: border-color 0.3s ease;
 }
@@ -887,12 +891,12 @@ code {
   border: none;
   cursor: pointer;
   font-size: 18px;
-  color: #999;
+  color: var(--text-tertiary);
   transition: color 0.2s ease;
 }
 
 .toggle-password:hover {
-  color: #333;
+  color: var(--text-primary);
 }
 
 .error-message {
@@ -928,12 +932,13 @@ code {
 }
 
 .btn-cancel {
-  background-color: #f0f0f0;
-  color: #666;
+  background-color: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .btn-cancel:hover:not(:disabled) {
-  background-color: #e0e0e0;
+  background-color: var(--bg-secondary);
 }
 
 .btn-confirm {
@@ -962,10 +967,10 @@ code {
 .theme-btn {
   flex: 1;
   padding: 12px 16px;
-  border: 2px solid #ddd;
+  border: 2px solid var(--border-color);
   border-radius: 8px;
-  background-color: white;
-  color: #666;
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -974,7 +979,7 @@ code {
 
 .theme-btn:hover {
   border-color: #667eea;
-  background-color: #f9f9f9;
+  background-color: var(--bg-tertiary);
 }
 
 .theme-btn.active {
@@ -997,10 +1002,10 @@ code {
 
 .btn-clear-wallpaper {
   padding: 6px 12px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
-  background: #ffffff;
-  color: #374151;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   cursor: pointer;
   font-size: 12px;
   transition: all 0.2s ease;
@@ -1008,16 +1013,16 @@ code {
 
 .btn-clear-wallpaper:hover {
   border-color: #9ca3af;
-  background: #f9fafb;
+  background: var(--bg-tertiary);
 }
 
 .wallpaper-preview-wrap {
   margin-top: 6px;
   margin-bottom: 10px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
-  background: #f8fbff;
+  background: var(--bg-highlight-subtle);
 }
 
 .wallpaper-preview {
@@ -1028,7 +1033,7 @@ code {
   object-fit: cover;
   object-position: center;
   border-radius: 6px;
-  border: 1px solid #c8d8f0;
+  border: 1px solid var(--border-color);
 }
 
 .wallpaper-input {
@@ -1036,113 +1041,113 @@ code {
 }
 
 /* 支持深色模式的样式 */
-:root.dark-mode .settings {
+:global(:root.dark-mode) .settings {
   background-color: var(--bg-primary);
 }
 
-:root.dark-mode .settings-section {
+:global(:root.dark-mode) .settings-section {
   background-color: var(--bg-secondary);
   box-shadow: 0 1px 3px var(--shadow-color);
 }
 
-:root.dark-mode .settings-section h2,
-:root.dark-mode .settings-section h3,
-:root.dark-mode .settings-section h4 {
+:global(:root.dark-mode) .settings-section h2,
+:global(:root.dark-mode) .settings-section h3,
+:global(:root.dark-mode) .settings-section h4 {
   color: var(--text-primary);
 }
 
-:root.dark-mode .setting-item label,
-:root.dark-mode .label {
+:global(:root.dark-mode) .setting-item label,
+:global(:root.dark-mode) .label {
   color: var(--text-secondary);
 }
 
-:root.dark-mode .folder-path,
-:root.dark-mode code {
+:global(:root.dark-mode) .folder-path,
+:global(:root.dark-mode) code {
   background-color: var(--bg-tertiary);
   border-color: var(--border-color);
   color: var(--text-primary);
 }
 
-:root.dark-mode .theme-btn {
+:global(:root.dark-mode) .theme-btn {
   background-color: var(--bg-secondary);
   border-color: var(--border-color);
   color: var(--text-primary);
 }
 
-:root.dark-mode .theme-btn:hover {
+:global(:root.dark-mode) .theme-btn:hover {
   border-color: #667eea;
   background-color: rgba(102, 126, 234, 0.1);
 }
 
-:root.dark-mode .btn-clear-wallpaper {
+:global(:root.dark-mode) .btn-clear-wallpaper {
   background-color: var(--bg-secondary);
   color: var(--text-primary);
   border-color: var(--border-color);
 }
 
-:root.dark-mode .btn-clear-wallpaper:hover {
+:global(:root.dark-mode) .btn-clear-wallpaper:hover {
   border-color: #667eea;
   background-color: rgba(102, 126, 234, 0.12);
 }
 
-:root.dark-mode .wallpaper-preview-wrap {
+:global(:root.dark-mode) .wallpaper-preview-wrap {
   background-color: var(--bg-tertiary);
   border-color: var(--border-color);
 }
 
-:root.dark-mode .wallpaper-preview {
+:global(:root.dark-mode) .wallpaper-preview {
   border-color: var(--border-color);
 }
 
-:root.dark-mode .hint {
+:global(:root.dark-mode) .hint {
   color: var(--text-tertiary);
 }
 
-:root.dark-mode .modal-overlay {
+:global(:root.dark-mode) .modal-overlay {
   background-color: rgba(0, 0, 0, 0.7);
 }
 
-:root.dark-mode .modal-dialog {
+:global(:root.dark-mode) .modal-dialog {
   background: var(--bg-secondary);
   color: var(--text-primary);
 }
 
-:root.dark-mode .modal-body {
+:global(:root.dark-mode) .modal-body {
   background-color: var(--bg-secondary);
 }
 
-:root.dark-mode .modal-footer {
+:global(:root.dark-mode) .modal-footer {
   background-color: var(--bg-tertiary);
   border-color: var(--border-color);
 }
 
-:root.dark-mode .modal-close:hover {
+:global(:root.dark-mode) .modal-close:hover {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-:root.dark-mode .password-input-group input {
+:global(:root.dark-mode) .password-input-group input {
   background-color: var(--input-bg);
   border-color: var(--input-border);
   color: var(--text-primary);
 }
 
-:root.dark-mode .password-input-group input:focus {
+:global(:root.dark-mode) .password-input-group input:focus {
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
 }
 
-:root.dark-mode .btn-cancel {
+:global(:root.dark-mode) .btn-cancel {
   background-color: var(--bg-tertiary);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
 }
 
-:root.dark-mode .btn-cancel:hover:not(:disabled) {
+:global(:root.dark-mode) .btn-cancel:hover:not(:disabled) {
   background-color: var(--bg-secondary);
   border-color: #667eea;
 }
 
-:root.dark-mode .qrcode-display {
+:global(:root.dark-mode) .qrcode-display {
   background-color: var(--bg-tertiary);
   border-color: var(--border-color);
 }

@@ -227,7 +227,8 @@ export default {
 }
 
 .save-as-dialog {
-  background-color: white;
+  background-color: var(--modal-background);
+  color: var(--text-color);
   border-radius: 8px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
   width: 90%;
@@ -300,6 +301,8 @@ export default {
   border-radius: 4px;
   font-size: 12px;
   font-family: monospace;
+  background-color: var(--input-background);
+  color: var(--text-color);
 }
 
 .path-input:focus {
@@ -388,6 +391,8 @@ export default {
   border-radius: 4px;
   font-size: 13px;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+  background-color: var(--input-background);
+  color: var(--text-color);
 }
 
 .filename-input:focus {
@@ -454,7 +459,7 @@ export default {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: var(--modal-overlay);
   display: flex;
   align-items: center;
   justify-content: center;

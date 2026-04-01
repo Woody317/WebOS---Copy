@@ -138,10 +138,10 @@
           :key="slot.id"
           type="button"
           class="hub-right-item"
+          :aria-label="slot.label"
+          @click="handleRightSlotClick(slot)"
         >
           <div class="hub-right-icon">{{ slot.icon }}</div>
-          <div class="hub-right-label">{{ slot.label }}</div>
-          <div class="hub-right-sub">已接入</div>
         </button>
       </div>
     </div>
@@ -150,6 +150,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { useTheme } from '../api/theme.js'
 
 const props = defineProps({
   modelValue: {
@@ -220,8 +221,14 @@ let arcAnimationFrame = null
 const closingMessageMap = ref({})
 const closeMessageTimers = new Map()
 
-const rightSlots = [
-  { id: 'manual', label: '行动手册', icon: '◫' },
+const { theme, toggleTheme } = useTheme()
+
+const rightSlots = computed(() => [
+  {
+    id: 'manual',
+    label: theme.value === 'dark' ? '切换到浅色模式' : '切换到深色模式',
+    icon: theme.value === 'dark' ? '☀' : '☾'
+  },
   { id: 'pass', label: '通行证', icon: '◬' },
   { id: 'region', label: '地区建设', icon: '◪' },
   { id: 'friends', label: '好友', icon: '◩' },
@@ -229,7 +236,14 @@ const rightSlots = [
   { id: 'team', label: '编队', icon: '◮' },
   { id: 'archive', label: '档案库', icon: '◎' },
   { id: 'road', label: '光荣之路', icon: '◧' }
-]
+])
+
+const handleRightSlotClick = (slot) => {
+  if (!slot) return
+  if (slot.id === 'manual') {
+    toggleTheme()
+  }
+}
 
 const messages = ref([])
 let messageId = 0

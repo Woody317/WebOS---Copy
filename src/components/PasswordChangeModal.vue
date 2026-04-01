@@ -288,7 +288,8 @@ export default {
 }
 
 .modal-dialog {
-  background: white;
+  background: var(--modal-background);
+  color: var(--text-color);
   border-radius: 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
   max-width: 400px;
@@ -322,6 +323,7 @@ export default {
 
 .modal-body {
   padding: 20px;
+  color: var(--text-color);
 }
 
 .modal-footer {
@@ -366,6 +368,8 @@ export default {
   border-radius: 6px;
   font-size: 14px;
   transition: all 0.2s ease;
+  background: var(--input-background);
+  color: var(--text-color);
 }
 
 .form-input:focus {
@@ -385,7 +389,7 @@ export default {
 }
 
 .toggle-password:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--bg-highlight-light);
 }
 
 .strength-bar {

@@ -72,6 +72,14 @@
             <span class="icon">📅</span>
             <span>打开任务日历</span>
           </button>
+          <button @click="openNewCalculator" class="menu-item">
+            <span class="icon">🧮</span>
+            <span>打开计算器</span>
+          </button>
+          <button @click="openNewChecklist" class="menu-item">
+            <span class="icon">✅</span>
+            <span>打开检查清单</span>
+          </button>
           <hr/>
           <button @click="closeAllOtherTabs" class="menu-item danger">
             <span class="icon">🗑️</span>
@@ -241,6 +249,16 @@ export default {
       showMenu.value = false
     }
 
+    const openNewCalculator = () => {
+      tabStore.openCalculatorTab('计算器')
+      showMenu.value = false
+    }
+
+    const openNewChecklist = () => {
+      tabStore.openChecklistTab('检查清单')
+      showMenu.value = false
+    }
+
     const closeAllOtherTabs = () => {
       tabStore.closeAllTabs()
       showMenu.value = false
@@ -305,6 +323,8 @@ export default {
       openNewSearch,
       openNewSettings,
       openNewTaskflow,
+      openNewCalculator,
+      openNewChecklist,
       closeAllOtherTabs
     }
   }

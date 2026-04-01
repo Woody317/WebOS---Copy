@@ -307,7 +307,8 @@ IP地址: ${deviceData.value.ip}
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: white;
+  background: var(--modal-background);
+  color: var(--text-color);
   border-radius: 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
   max-width: 500px;

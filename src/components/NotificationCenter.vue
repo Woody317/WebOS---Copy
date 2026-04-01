@@ -95,7 +95,8 @@ export default {
   pointer-events: auto;
   margin-bottom: 12px;
   padding: 16px;
-  background: white;
+  background: var(--modal-background);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   animation: slideIn 0.3s ease-out;
@@ -168,7 +169,7 @@ export default {
 }
 
 .notification-close:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--bg-highlight-light);
   color: var(--gray-medium-dark);
 }
 
@@ -205,6 +206,30 @@ export default {
 .notification-list-leave-to {
   opacity: 0;
   transform: translateX(400px);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-device-connected {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-device-disconnected {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18) 0%, rgba(185, 28, 28, 0.12) 100%);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-file-uploaded {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.17) 0%, rgba(37, 99, 235, 0.12) 100%);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-file-deleted {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(180, 83, 9, 0.12) 100%);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-file-modified {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.16) 0%, rgba(109, 40, 217, 0.11) 100%);
+}
+
+:global(html[data-theme='dark']) .notification-item.notification-folder-created {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(13, 148, 136, 0.1) 100%);
 }
 
 /* 响应式设计 */
