@@ -79,11 +79,13 @@
 
 <script>
 import { ref, onMounted } from 'vue'
+import { getAPIBase } from '../api/client.js'
 
 export default {
   name: 'LoginPage',
   emits: ['login'],
   setup(props, { emit }) {
+    const API_BASE = getAPIBase()
     const password = ref('')
     const showPassword = ref(false)
     const rememberMe = ref(false)
@@ -115,7 +117,7 @@ export default {
 
       try {
         const currentDeviceName = `${getDeviceType()} - ${new Date().toLocaleDateString()}`
-        const response = await fetch('/api/auth/login', {
+        const response = await fetch(`${API_BASE}/auth/login`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -195,7 +197,7 @@ export default {
 
       try {
         // 验证 token
-        const response = await fetch('/api/auth/qrcode-login', {
+        const response = await fetch(`${API_BASE}/auth/qrcode-login`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

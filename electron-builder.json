@@ -3,12 +3,16 @@
   "productName": "WebOS Share",
   "files": [
     "dist/**/*",
-    "server/**/*",
+    "main.cjs",
     "electron-main.js",
-    "preload.js",
+    "preload.cjs",
+    "server/**/*",
     "node_modules/**/*",
     "package.json"
   ],
+  "extraMetadata": {
+    "main": "main.cjs"
+  },
   "directories": {
     "buildResources": "assets"
   },

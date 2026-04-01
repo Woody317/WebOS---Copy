@@ -81,6 +81,10 @@
         <ChecklistApp />
       </section>
 
+      <section v-else-if="activeTab?.type === 'weather'" class="pane pane-weather">
+        <WeatherApp />
+      </section>
+
       <section v-else-if="activeTab?.type === 'editor'" class="pane">
         <FileEditor
           v-if="currentEditorSession"
@@ -159,6 +163,7 @@ import Settings from './components/Settings.vue'
 import TaskFlowApp from './components/TaskFlowApp.vue'
 import CalculatorApp from './components/CalculatorApp.vue'
 import ChecklistApp from './components/ChecklistApp.vue'
+import WeatherApp from './components/WeatherApp.vue'
 import TabBar from './components/TabBar.vue'
 import DesktopTaskbar from './components/DesktopTaskbar.vue'
 import StartScreen from './components/StartScreen.vue'
@@ -186,6 +191,7 @@ export default {
     TaskFlowApp,
     CalculatorApp,
     ChecklistApp,
+    WeatherApp,
     TabBar,
     DesktopTaskbar,
     StartScreen
@@ -231,7 +237,8 @@ export default {
       { key: 'settings', label: '系统设置', appName: 'SYSTEM SETTINGS', tone: 'purple' },
       { key: 'taskflow', label: '任务日历', appName: 'TASKFLOW CALENDAR', tone: 'red' },
       { key: 'calculator', label: '计算器', appName: 'CALCULATOR', tone: 'amber' },
-      { key: 'checklist', label: '检查清单', appName: 'CHECKLIST', tone: 'cyan' }
+      { key: 'checklist', label: '检查清单', appName: 'CHECKLIST', tone: 'cyan' },
+      { key: 'weather', label: '天气', appName: 'WEATHER', tone: 'blue' }
     ]
 
     const activeTab = computed(() => tabStore.activeTab)
@@ -471,6 +478,10 @@ export default {
       tabStore.openChecklistTab('检查清单')
     }
 
+    const openWeatherTab = () => {
+      tabStore.openWeatherTab('天气')
+    }
+
     const clampCalculatorPosition = (x, y) => {
       const shell = calculatorFloatRef.value
       const shellWidth = shell?.offsetWidth || 400
@@ -582,6 +593,9 @@ export default {
           break
         case 'checklist':
           openChecklistTab()
+          break
+        case 'weather':
+          openWeatherTab()
           break
         default:
           break
@@ -767,6 +781,7 @@ export default {
       openTaskflowTab,
       openCalculatorTab,
       openChecklistTab,
+      openWeatherTab,
       toggleCalculatorMiniMode,
       disableCalculatorMiniMode,
       startCalculatorDrag,

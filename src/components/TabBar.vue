@@ -80,6 +80,10 @@
             <span class="icon">✅</span>
             <span>打开检查清单</span>
           </button>
+          <button @click="openNewWeather" class="menu-item">
+            <span class="icon">🌤️</span>
+            <span>打开天气</span>
+          </button>
           <hr/>
           <button @click="closeAllOtherTabs" class="menu-item danger">
             <span class="icon">🗑️</span>
@@ -259,6 +263,11 @@ export default {
       showMenu.value = false
     }
 
+    const openNewWeather = () => {
+      tabStore.openWeatherTab('天气')
+      showMenu.value = false
+    }
+
     const closeAllOtherTabs = () => {
       tabStore.closeAllTabs()
       showMenu.value = false
@@ -325,6 +334,7 @@ export default {
       openNewTaskflow,
       openNewCalculator,
       openNewChecklist,
+      openNewWeather,
       closeAllOtherTabs
     }
   }

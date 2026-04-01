@@ -44,7 +44,7 @@ echo.
 echo ════════════════════════════════════════
 echo 启动选项:
 echo   1. 开发模式 (推荐用于测试) - npm run dev:full
-echo   2. 打包成 EXE (生产环境)  - npm run build:exe
+echo   2. 打包成 EXE (生产/测试) - 见子选项
 echo   3. Electron 开发模式      - npm run electron-dev
 echo ════════════════════════════════════════
 echo.
@@ -63,11 +63,30 @@ if "%choice%"=="1" (
     call npm run dev:full
 ) else if "%choice%"=="2" (
     echo.
-    echo 正在构建应用...
-    call npm run build:exe
+    echo 选择打包方式:
+    echo   1. 安装版 (带开始菜单/桌面快捷方式，面向最终用户)
+    echo   2. 便携版 (單個 EXE，不安装、不创建快捷方式，適合開發測試)
     echo.
-    echo ✓ 打包完成!
-    echo 文件位置: dist\WebOS Share Setup *.exe
+    set /p pkg="请选择打包方式 (1-2): "
+
+    if "%pkg%"=="1" (
+        echo.
+        echo 正在构建安裝版...
+        call npm run build:exe
+        echo.
+        echo ✓ 安裝版打包完成!
+        echo 安裝程式位置: dist\WebOS Share Setup *.exe
+    ) else if "%pkg%"=="2" (
+        echo.
+        echo 正在构建便携版...
+        call npm run build:exe:portable
+        echo.
+        echo ✓ 便携版打包完成!
+        echo 便携 EXE 位置: dist\*Portable*.exe
+    ) else (
+        echo.
+        echo ❌ 已取消打包
+    )
     pause
 ) else if "%choice%"=="3" (
     echo.

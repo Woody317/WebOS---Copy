@@ -25,7 +25,9 @@ const ETHERNET_IFACE_REGEX = /(ethernet|^eth\d*|^en\d*|^enp\d*|^ens\d*|^eno\d*|l
 const MOBILE_IFACE_REGEX = /(wwan|cell|mobile|lte|4g|5g)/i
 
 // 获取共享文件夹路径
-const sharedPath = process.argv[2] || path.join(os.homedir(), 'WebOS-Shared')
+// 优先使用环境变量（便于在 Electron 主进程中通过 import 启动服务器），
+// 其次使用命令行参数，最后回退到用户目录下的默认路径。
+const sharedPath = process.env.WEBOS_SHARED_PATH || process.argv[2] || path.join(os.homedir(), 'WebOS-Shared')
 
 // 中间件
 app.use(cors({

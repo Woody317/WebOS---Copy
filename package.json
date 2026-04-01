@@ -2,7 +2,7 @@
   "name": "webos-share",
   "version": "1.0.0",
   "description": "个人共享操作系统 - 电脑和手机通过局域网共享文件",
-  "main": "electron-main.js",
+  "main": "main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,7 @@
     "electron-dev": "concurrently -k \"npm run dev\" \"wait-on http://localhost:5173 && electron .\"",
     "electron-build": "npm run build && electron-builder",
     "build:exe": "npm run build && electron-builder --win --publish never",
+    "build:exe:portable": "npm run build && electron-builder --win portable --publish never",
     "diagnose": "node diagnose.js"
   },
   "dependencies": {
@@ -48,10 +49,15 @@
     "productName": "WebOS Share",
     "files": [
       "dist/**/*",
+      "main.cjs",
       "electron-main.js",
+      "preload.cjs",
       "server/**/*",
       "node_modules/**/*",
       "package.json"
+    ],
+    "asarUnpack": [
+      "server/**"
     ],
     "win": {
       "target": [

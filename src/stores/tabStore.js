@@ -162,6 +162,9 @@ export const useTabStore = defineStore('tabStore', {
     },
     openChecklistTab(name = '检查清单') {
       return this.openSingletonTab('checklist', { name, icon: '✅' })
+    },
+    openWeatherTab(name = '天气') {
+      return this.openSingletonTab('weather', { name, icon: '🌤️' })
     }
   }
 })

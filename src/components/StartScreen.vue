@@ -68,6 +68,12 @@
             <path class="stroke" d="m6.2 15.6 0.8 0.8 1.2-1.4" />
           </svg>
 
+          <svg v-else-if="tile.key === 'weather'" viewBox="0 0 24 24" fill="none">
+            <circle class="stroke" cx="8" cy="8.4" r="2.5" />
+            <path class="stroke" d="M8 4.3v1.2M8 11.3v1.2M4 8.4h1.2M10.8 8.4H12" />
+            <path class="stroke" d="M8 10.9c-2.8 0-5 1.8-5 4.1 0 2 1.7 3.6 3.9 3.6h8.1c2.2 0 4-1.6 4-3.6 0-2.1-1.9-3.8-4.4-4.1-.5-1.7-2.2-3-4.1-3-2.1 0-3.8 1.3-4.5 3z" />
+          </svg>
+
           <svg v-else viewBox="0 0 24 24" fill="none">
             <rect class="stroke" x="4" y="5" width="16" height="15" rx="2.2" />
             <path class="stroke" d="M4 9h16M8 3.8v2.4M16 3.8v2.4" />
@@ -160,7 +166,8 @@ const tileMeta = (key) => {
     settings: 'ST-05',
     taskflow: 'TF-06',
     calculator: 'CL-07',
-    checklist: 'CK-08'
+    checklist: 'CK-08',
+    weather: 'WT-09'
   }
   return map[key] || 'WS-00'
 }

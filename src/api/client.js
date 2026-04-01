@@ -3,16 +3,25 @@ import axios from 'axios'
 // 确定 API 基础 URL
 // 智能检测：自动使用当前主机的 API 地址
 export function getAPIBase() {
-  if (import.meta.env.DEV) {
+  const isDev = import.meta.env.DEV
+  const isFileProtocol = window.location.protocol === 'file:'
+  const isElectron = Boolean(window.electron) || /Electron/i.test(window.navigator.userAgent || '')
+
+  if (isDev) {
     // 开发环境：使用当前主机 + 3000 端口
     // 这样手机访问 192.168.1.100:5173 时，会连接 192.168.1.100:3000
     const host = window.location.hostname
     const host_with_port = host === 'localhost' ? 'localhost:3000' : `${host}:3000`
     return `http://${host_with_port}/api`
-  } else {
-    // 生产环境：使用相对路径（由 Electron 或服务器同时提供前后端）
-    return '/api'
   }
+
+  // Electron 打包环境：页面通过 file:// 协议加载，需要显式指向本地 HTTP 服务器
+  if (isElectron || isFileProtocol) {
+    return 'http://localhost:3000/api'
+  }
+
+  // 普通生产环境（例如直接由 Node 服务器提供前后端）使用相对路径
+  return '/api'
 }
 
 const API_BASE = getAPIBase()
