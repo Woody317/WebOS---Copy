@@ -5,10 +5,14 @@
  * 检查系统配置、依赖和网络连接
  */
 
-const os = require('os')
-const fs = require('fs')
-const path = require('path')
-const { spawn } = require('child_process')
+import os from 'os'
+import fs from 'fs'
+import path from 'path'
+import { exec } from 'child_process'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 const colors = {
   reset: '\x1b[0m',
@@ -33,20 +37,15 @@ function cross() {
 
 async function runCommand(command, args = []) {
   return new Promise((resolve) => {
-    const proc = spawn(command, args, { stdio: 'pipe' })
-    let output = ''
-    let errorOutput = ''
+    const cmdLine = [command, ...args].join(' ').trim()
 
-    proc.stdout.on('data', (data) => {
-      output += data.toString()
-    })
-
-    proc.stderr.on('data', (data) => {
-      errorOutput += data.toString()
-    })
-
-    proc.on('close', (code) => {
-      resolve({ code, output, error: errorOutput })
+    exec(cmdLine, { windowsHide: true }, (error, stdout, stderr) => {
+      const exitCode = typeof error?.code === 'number' ? error.code : (error ? 1 : 0)
+      resolve({
+        code: exitCode,
+        output: String(stdout || ''),
+        error: String(stderr || error?.message || '')
+      })
     })
   })
 }
@@ -80,8 +79,7 @@ async function diagnose() {
 
   const requiredDirs = [
     'src',
-    'server',
-    'public'
+    'server'
   ]
 
   let projectValid = true
@@ -185,7 +183,7 @@ async function diagnose() {
   const importantScripts = [
     'dev',
     'dev:full',
-    'server',
+    'dev:server',
     'build',
     'electron'
   ]
@@ -222,7 +220,10 @@ async function diagnose() {
   # 启动开发环境
   npm run dev:full
 
-  # 在另一个终端查看日志
+  # 在另一个终端查看日志（PowerShell）
+  npm run dev:full 2>&1 | Select-String -Pattern "list|upload|delete"
+
+  # 在另一个终端查看日志（Bash）
   npm run dev:full 2>&1 | grep -i "list\\|upload\\|delete"
 
   # 打包成可执行文件

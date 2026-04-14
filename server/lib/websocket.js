@@ -32,7 +32,11 @@ class WebSocketManager {
         ip: socket.handshake.address,
         connectedAt: new Date().toISOString(),
         name: this.getDeviceName(socket.handshake.headers['user-agent']),
-        lastActivity: new Date().toISOString()
+        lastActivity: new Date().toISOString(),
+        batterySupported: false,
+        batteryLevel: null,
+        batteryCharging: false,
+        batteryUpdatedAt: null
       }
 
       this.clients.set(socket.id, {
@@ -169,12 +173,45 @@ class WebSocketManager {
 
     // 修改设备名称
     socket.on('rename-device', (data) => {
-      const device = this.devices.get(socket.id)
-      if (device) {
-        device.name = data.name || device.name
-        this.broadcastDeviceList()
-        socket.emit('device-renamed', { success: true, name: device.name })
+      const targetId = String(data?.targetDeviceId || data?.deviceId || socket.id || '').trim()
+      const nextName = String(data?.name || '').trim()
+
+      if (!targetId) {
+        socket.emit('device-renamed', { success: false, error: '缺少目标设备ID' })
+        return
       }
+
+      if (!nextName) {
+        socket.emit('device-renamed', { success: false, error: '设备名称不能为空' })
+        return
+      }
+
+      const device = this.devices.get(targetId)
+      if (!device) {
+        socket.emit('device-renamed', { success: false, error: '目标设备不存在或已离线' })
+        return
+      }
+
+      const safeName = nextName.slice(0, 64)
+      device.name = safeName
+      this.broadcastDeviceList()
+      socket.emit('device-renamed', { success: true, id: targetId, name: safeName })
+    })
+
+    // 更新设备电量
+    socket.on('device-battery', (data) => {
+      const device = this.devices.get(socket.id)
+      if (!device) return
+
+      const normalized = this.normalizeBatteryState(data)
+
+      device.batterySupported = normalized.batterySupported
+      device.batteryLevel = normalized.batteryLevel
+      device.batteryCharging = normalized.batteryCharging
+      device.batteryUpdatedAt = new Date().toISOString()
+      device.lastActivity = new Date().toISOString()
+
+      this.broadcastDeviceList()
     })
   }
 
@@ -361,6 +398,30 @@ class WebSocketManager {
       devices: devices,
       timestamp: new Date().toISOString()
     })
+  }
+
+  /**
+   * 归一化电量状态
+   */
+  normalizeBatteryState(rawState) {
+    const payload = rawState && typeof rawState === 'object' ? rawState : {}
+    const batterySupported = payload.supported === true
+
+    let batteryLevel = null
+    if (batterySupported) {
+      const numeric = Number(payload.level)
+      if (Number.isFinite(numeric)) {
+        batteryLevel = Math.max(0, Math.min(100, Math.round(numeric)))
+      }
+    }
+
+    const batteryCharging = batterySupported && payload.charging === true
+
+    return {
+      batterySupported,
+      batteryLevel,
+      batteryCharging
+    }
   }
 
   /**

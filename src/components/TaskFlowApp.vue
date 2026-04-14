@@ -27,7 +27,7 @@
               <div class="tf-level-progress-bar">
                 <div
                   class="tf-level-progress-fill"
-                  :style="{ width: levelProgressPercent + '%' }"
+                  :style="{ '--progress': (levelProgressPercent / 100).toFixed(4) }"
                 ></div>
               </div>
               <div class="tf-level-progress-text">
@@ -473,6 +473,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { fileAPI } from '../api/client.js'
 import { notifySuccess, notifyError, notifyInfo } from '../api/notification.js'
 import { useTheme } from '../api/theme.js'
+import { useTabStore } from '../stores/tabStore.js'
 
 const DATA_FILE_PATH = '/taskflow-data.json'
 const REMINDER_FILE_PATH = '/taskflow-reminders.json'
@@ -848,6 +849,7 @@ export default {
   name: 'TaskFlowApp',
   setup() {
     const { theme } = useTheme()
+    const tabStore = useTabStore()
     const state = reactive(createDefaultState())
 
     const isLoading = ref(true)
@@ -874,6 +876,65 @@ export default {
     let saveTimer = null
 
     const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+    function resolveTaskflowTab() {
+      const active = tabStore.activeTab
+      if (active?.type === 'taskflow') {
+        return active
+      }
+      return tabStore.tabs.find((tab) => tab.type === 'taskflow') || null
+    }
+
+    function persistCalendarUiStateToTabMeta() {
+      const taskflowTab = resolveTaskflowTab()
+      if (!taskflowTab) return
+
+      tabStore.updateTabMeta(taskflowTab.id, {
+        selectedDate: state.selectedDate,
+        calendarYear: calendarYear.value,
+        calendarMonth: calendarMonth.value,
+        jumpToTodayOnFirstMount: false
+      })
+    }
+
+    function restoreCalendarUiStateFromTabMeta() {
+      const taskflowTab = resolveTaskflowTab()
+      const tabMeta = taskflowTab?.meta && typeof taskflowTab.meta === 'object' ? taskflowTab.meta : null
+      const shouldJumpToToday = tabMeta?.jumpToTodayOnFirstMount === true
+
+      if (shouldJumpToToday) {
+        const now = new Date()
+        const nowStr = formatDate(now)
+        state.today = nowStr
+        state.selectedDate = nowStr
+        calendarYear.value = now.getFullYear()
+        calendarMonth.value = now.getMonth()
+        persistCalendarUiStateToTabMeta()
+        return
+      }
+
+      const selectedFromMeta = typeof tabMeta?.selectedDate === 'string' ? tabMeta.selectedDate : null
+      const parsedSelectedFromMeta = parseDate(selectedFromMeta)
+
+      if (parsedSelectedFromMeta) {
+        state.selectedDate = selectedFromMeta
+
+        const yearFromMeta = Number(tabMeta?.calendarYear)
+        const monthFromMeta = Number(tabMeta?.calendarMonth)
+        const hasValidYear = Number.isInteger(yearFromMeta) && yearFromMeta > 0
+        const hasValidMonth = Number.isInteger(monthFromMeta) && monthFromMeta >= 0 && monthFromMeta <= 11
+
+        calendarYear.value = hasValidYear ? yearFromMeta : parsedSelectedFromMeta.getFullYear()
+        calendarMonth.value = hasValidMonth ? monthFromMeta : parsedSelectedFromMeta.getMonth()
+        persistCalendarUiStateToTabMeta()
+        return
+      }
+
+      const selected = parseDate(state.selectedDate) || new Date()
+      calendarYear.value = selected.getFullYear()
+      calendarMonth.value = selected.getMonth()
+      persistCalendarUiStateToTabMeta()
+    }
 
     const calendarTitle = computed(() => {
       return `${calendarYear.value}年${calendarMonth.value + 1}月`
@@ -1330,6 +1391,7 @@ export default {
 
     function selectDate(dateStr) {
       state.selectedDate = dateStr
+      persistCalendarUiStateToTabMeta()
     }
 
     function prevMonth() {
@@ -1339,6 +1401,7 @@ export default {
       } else {
         calendarMonth.value -= 1
       }
+      persistCalendarUiStateToTabMeta()
     }
 
     function nextMonth() {
@@ -1348,6 +1411,7 @@ export default {
       } else {
         calendarMonth.value += 1
       }
+      persistCalendarUiStateToTabMeta()
     }
 
     function goToday() {
@@ -1357,6 +1421,7 @@ export default {
       state.selectedDate = todayStrVal
       calendarYear.value = today.getFullYear()
       calendarMonth.value = today.getMonth()
+      persistCalendarUiStateToTabMeta()
     }
 
     function priorityLabel(p) {
@@ -1589,8 +1654,9 @@ export default {
       ).padStart(2, '0')}`
     }
 
-    onMounted(() => {
-      loadData()
+    onMounted(async () => {
+      await loadData()
+      restoreCalendarUiStateFromTabMeta()
 
       // 初始时确保今日挑战已生成
       ensureTodayChallenges()
@@ -1617,6 +1683,7 @@ export default {
 
     onBeforeUnmount(() => {
       if (saveTimer) clearTimeout(saveTimer)
+      persistCalendarUiStateToTabMeta()
     })
 
     return {
@@ -1877,10 +1944,14 @@ export default {
 }
 
 .tf-level-progress-fill {
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent-color), var(--success-color));
-  transition: width 0.3s ease;
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 0.3s ease;
+  will-change: transform;
 }
 
 .tf-level-progress-text {

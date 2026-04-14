@@ -20,7 +20,8 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: 'dist',
+    // Use a dedicated renderer output folder to avoid clashing with electron-builder artifacts.
+    outDir: 'dist/web',
     sourcemap: false,
     minify: 'terser'
   },

@@ -42,7 +42,7 @@
           <div v-if="day.taskCount > 0" class="task-indicator">
             <span class="task-count">{{ day.taskCount }}</span>
             <div v-if="day.completedCount > 0" class="completion-bar">
-              <div class="filled" :style="{ width: (day.completedCount / day.taskCount) * 100 + '%' }"></div>
+              <div class="filled" :style="{ '--fill-scale': ((day.completedCount / day.taskCount) || 0).toFixed(4) }"></div>
             </div>
           </div>
         </div>
@@ -535,9 +535,13 @@ export default {
 }
 
 .completion-bar .filled {
+  width: 100%;
   height: 100%;
   background: #00ffaa;
-  transition: width 0.3s ease;
+  transform-origin: left center;
+  transform: scaleX(var(--fill-scale, 0));
+  transition: transform 0.3s ease;
+  will-change: transform;
 }
 
 .calendar-day.all-completed .task-count {

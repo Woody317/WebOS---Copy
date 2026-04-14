@@ -105,7 +105,7 @@ export const useTabStore = defineStore('tabStore', {
       this.tabs.splice(safeInsertIndex, 0, movedTab)
       this.persistState()
     },
-    openSingletonTab(type, { name, icon }) {
+    openSingletonTab(type, { name, icon, meta = null }) {
       const existing = this.tabs.find((tab) => tab.type === type)
       if (existing) {
         this.activeTabId = existing.id
@@ -113,10 +113,30 @@ export const useTabStore = defineStore('tabStore', {
         return existing.id
       }
       const id = makeId(type)
-      this.tabs.push({ id, name, icon, type, closeable: true })
+      this.tabs.push({
+        id,
+        name,
+        icon,
+        type,
+        closeable: true,
+        ...(meta && typeof meta === 'object' ? { meta: { ...meta } } : {})
+      })
       this.activeTabId = id
       this.persistState()
       return id
+    },
+    updateTabMeta(tabId, patch) {
+      if (!tabId || !patch || typeof patch !== 'object') return
+
+      const target = this.tabs.find((tab) => tab.id === tabId)
+      if (!target) return
+
+      const currentMeta = target.meta && typeof target.meta === 'object' ? target.meta : {}
+      target.meta = {
+        ...currentMeta,
+        ...patch
+      }
+      this.persistState()
     },
     openFileTab(name = '文件浏览') {
       return this.openSingletonTab('files', { name, icon: '📂' })
@@ -155,7 +175,13 @@ export const useTabStore = defineStore('tabStore', {
       return id
     },
     openTaskflowTab(name = '任务日历') {
-      return this.openSingletonTab('taskflow', { name, icon: '📅' })
+      return this.openSingletonTab('taskflow', {
+        name,
+        icon: '📅',
+        meta: {
+          jumpToTodayOnFirstMount: true
+        }
+      })
     },
     openCalculatorTab(name = '计算器') {
       return this.openSingletonTab('calculator', { name, icon: '🧮' })
@@ -165,6 +191,9 @@ export const useTabStore = defineStore('tabStore', {
     },
     openWeatherTab(name = '天气') {
       return this.openSingletonTab('weather', { name, icon: '🌤️' })
+    },
+    openSystemConsoleTab(name = '系统控制台') {
+      return this.openSingletonTab('system-console', { name, icon: '🖥️' })
     }
   }
 })

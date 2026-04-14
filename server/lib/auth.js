@@ -8,11 +8,17 @@ import bcrypt from 'bcryptjs'
 import fs from 'fs-extra'
 import path from 'path'
 import os from 'os'
+import crypto from 'crypto'
 
 // 配置文件路径
 const CONFIG_DIR = path.join(os.homedir(), '.webos')
 const CONFIG_FILE = path.join(CONFIG_DIR, 'auth.json')
-const SECRET_KEY = 'webos-secret-key-2024-secure' // 实际应该从环境变量读取
+const LEGACY_SECRET_KEY = 'webos-secret-key-2024-secure'
+const DEFAULT_PASSWORD = process.env.WEBOS_DEFAULT_PASSWORD || 'Simmy8311'
+
+const readEnvSecret = () => String(process.env.WEBOS_JWT_SECRET || '').trim()
+
+const createRandomSecret = () => crypto.randomBytes(48).toString('hex')
 
 class AuthManager {
   constructor() {
@@ -24,23 +30,46 @@ class AuthManager {
    */
   initConfig() {
     try {
-if (!fs.existsSync(CONFIG_DIR)) {
+      if (!fs.existsSync(CONFIG_DIR)) {
         fs.mkdirSync(CONFIG_DIR, { recursive: true })
       }
 
       if (!fs.existsSync(CONFIG_FILE)) {
-        // 创建默认配置，默认密码为 Simmy8311
+        // 首次初始化：写入默认密码哈希和随机 JWT secret。
+        const envSecret = readEnvSecret()
         const config = {
-          passwordHash: bcrypt.hashSync('Simmy8311', 10),
+          passwordHash: bcrypt.hashSync(DEFAULT_PASSWORD, 10),
+          jwtSecret: envSecret || createRandomSecret(),
           createdAt: new Date().toISOString(),
           lastModified: new Date().toISOString()
         }
         fs.writeJsonSync(CONFIG_FILE, config, { spaces: 2 })
         console.log(`[AUTH] ✅ 创建默认认证配置: ${CONFIG_FILE}`)
+        return
+      }
+
+      // 平滑迁移：旧配置文件没有 jwtSecret 时自动补齐。
+      const existing = fs.readJsonSync(CONFIG_FILE)
+      if (!existing?.jwtSecret) {
+        existing.jwtSecret = readEnvSecret() || createRandomSecret()
+        existing.lastModified = new Date().toISOString()
+        fs.writeJsonSync(CONFIG_FILE, existing, { spaces: 2 })
+        console.log('[AUTH] ✅ 已补充 JWT secret 到本地配置')
       }
     } catch (error) {
       console.error(`[AUTH] ❌ 初始化配置失败:`, error.message)
     }
+  }
+
+  getSigningSecret() {
+    const envSecret = readEnvSecret()
+    if (envSecret) return envSecret
+
+    const config = this.getConfig()
+    const configSecret = String(config?.jwtSecret || '').trim()
+    if (configSecret) return configSecret
+
+    return LEGACY_SECRET_KEY
   }
 
   /**
@@ -116,13 +145,14 @@ if (!fs.existsSync(CONFIG_DIR)) {
    */
   generateToken(deviceId, deviceName = 'Unknown Device') {
     try {
+      const signingSecret = this.getSigningSecret()
       const token = jwt.sign(
         {
           deviceId,
           deviceName,
           timestamp: Date.now()
         },
-        SECRET_KEY,
+        signingSecret,
         { expiresIn: '30d' } // token 30 天过期
       )
       console.log(`[AUTH] 🎟️ 生成 token: ${deviceId}`)
@@ -140,17 +170,25 @@ if (!fs.existsSync(CONFIG_DIR)) {
    */
   verifyToken(token) {
     try {
-      const decoded = jwt.verify(token, SECRET_KEY)
-      console.log(`[AUTH] ✅ token 验证成功: ${decoded.deviceId}`)
+      const signingSecret = this.getSigningSecret()
+      const decoded = jwt.verify(token, signingSecret)
       return decoded
     } catch (error) {
+      // 兼容历史 token：仅当当前 secret 非旧值时，回退尝试旧固定密钥。
+      try {
+        const signingSecret = this.getSigningSecret()
+        if (signingSecret !== LEGACY_SECRET_KEY) {
+          return jwt.verify(token, LEGACY_SECRET_KEY)
+        }
+      } catch {}
+
       console.error(`[AUTH] ❌ token 验证失败:`, error.message)
       return null
     }
   }
 
   /**
-   * 生成带 token 的二维码 URL
+   * 生成带 token 的登录 URL
    * @param {string} baseUrl - 基础 URL (http://192.168.1.100:5173)
    * @param {string} deviceId - 设备标识
    * @param {string} deviceName - 设备名称
@@ -161,14 +199,11 @@ if (!fs.existsSync(CONFIG_DIR)) {
       const token = this.generateToken(deviceId, deviceName)
       if (!token) return null
 
-      // 生成带 token 的 URL
-      const fullUrl = `${baseUrl}?token=${encodeURIComponent(token)}`
-      
-      // 生成二维码数据 URL
-      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(fullUrl)}`
-      
-      console.log(`[AUTH] 📱 生成二维码链接`)
-      return qrCodeUrl
+      const joiner = String(baseUrl || '').includes('?') ? '&' : '?'
+      const fullUrl = `${baseUrl}${joiner}token=${encodeURIComponent(token)}`
+
+      console.log(`[AUTH] 📱 生成登录链接`)
+      return fullUrl
     } catch (error) {
       console.error(`[AUTH] ❌ 生成二维码失败:`, error.message)
       return null

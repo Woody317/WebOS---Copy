@@ -58,7 +58,7 @@
       <!-- PDF 预览 -->
       <div v-if="isPdf" class="pdf-preview">
         <iframe 
-          :src="`${fileUrl}#toolbar=1&navpanes=0&scrollbar=1`"
+          :src="`${fileUrl}#toolbar=1&navpanes=0&scrollbar=0`"
           class="pdf-viewer"
           title="PDF 预览"
         ></iframe>
@@ -87,7 +87,7 @@
 
 <script>
 import { ref, computed, onMounted } from 'vue'
-import { getToken } from '../api/client.js'
+import { getToken, getAPIBase } from '../api/client.js'
 
 export default {
   name: 'FilePreview',
@@ -111,14 +111,13 @@ export default {
     const isLoading = ref(false)
     const error = ref(null)
 
+    const API_BASE = getAPIBase()
+
     // 从 API 获取文件 URL（带token参数）
     const fileUrl = computed(() => {
       const token = getToken()
-      const apiBase = import.meta.env.DEV 
-        ? `http://${window.location.hostname}:3000/api`
-        : '/api'
-      
-      let baseUrl = `${apiBase}/files/download?path=${encodeURIComponent(props.filePath)}`
+
+      let baseUrl = `${API_BASE}/files/download?path=${encodeURIComponent(props.filePath)}`
       
       // 预览模式下添加 inline=true 参数
       // 可预览的文件类型列表

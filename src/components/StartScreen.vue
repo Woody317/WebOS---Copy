@@ -10,7 +10,6 @@
         @click="handleTileClick(tile)"
         @contextmenu.stop.prevent="openTileMenu($event, tile)"
       >
-        <span class="status-led"></span>
         <span class="grille">
           <i></i>
           <i></i>
@@ -407,19 +406,6 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--tone-main) 76%, #9cb8df 24%);
 }
 
-.status-led {
-  position: absolute;
-  top: 13px;
-  left: 13px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--tone-main);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--tone-main) 80%, #ffffff 20%);
-  transform-origin: center;
-  animation: pulse-led 4.2s ease-in-out infinite;
-}
-
 .grille {
   position: absolute;
   top: 12px;
@@ -434,24 +420,6 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 1px;
   background: color-mix(in srgb, var(--tone-main) 60%, #33465d 40%);
-}
-
-@keyframes pulse-led {
-  0% {
-    opacity: 0.3;
-    transform: scale(0.9);
-    box-shadow: 0 0 0 color-mix(in srgb, var(--tone-main) 70%, #ffffff 30%);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.12);
-    box-shadow: 0 0 7px color-mix(in srgb, var(--tone-main) 85%, #ffffff 15%);
-  }
-  100% {
-    opacity: 0.3;
-    transform: scale(0.9);
-    box-shadow: 0 0 0 color-mix(in srgb, var(--tone-main) 70%, #ffffff 30%);
-  }
 }
 
 .tone-blue {

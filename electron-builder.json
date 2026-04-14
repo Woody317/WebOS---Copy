@@ -2,7 +2,8 @@
   "appId": "com.webos.share",
   "productName": "WebOS Share",
   "files": [
-    "dist/**/*",
+    "dist/web/**/*",
+    "splash/**/*",
     "main.cjs",
     "electron-main.js",
     "preload.cjs",

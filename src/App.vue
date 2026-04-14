@@ -16,9 +16,10 @@
       @open-settings="openSettingsTab"
       @avatar-change="handleAvatarChangeFromHub"
     />
+    <ControlCenterPanel v-model="controlCenterVisible" />
     <ConfirmDialog ref="confirmDialogRef" />
 
-    <DesktopTaskbar @open-hub="openHub">
+    <DesktopTaskbar @open-hub="openHub" @open-control-center="openControlCenter">
       <template #left>
         <TabBar />
       </template>
@@ -83,6 +84,10 @@
 
       <section v-else-if="activeTab?.type === 'weather'" class="pane pane-weather">
         <WeatherApp />
+      </section>
+
+      <section v-else-if="activeTab?.type === 'system-console'" class="pane pane-system-console">
+        <SystemConsole />
       </section>
 
       <section v-else-if="activeTab?.type === 'editor'" class="pane">
@@ -156,6 +161,7 @@ import FileEditor from './components/FileEditor.vue'
 import FilePreview from './components/FilePreview.vue'
 import NotificationSystem from './components/NotificationSystem.vue'
 import NotificationHub from './components/NotificationHub.vue'
+import ControlCenterPanel from './components/ControlCenterPanel.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import DeviceManager from './components/DeviceManager.vue'
 import SearchPage from './components/SearchPage.vue'
@@ -164,6 +170,7 @@ import TaskFlowApp from './components/TaskFlowApp.vue'
 import CalculatorApp from './components/CalculatorApp.vue'
 import ChecklistApp from './components/ChecklistApp.vue'
 import WeatherApp from './components/WeatherApp.vue'
+import SystemConsole from './components/SystemConsole.vue'
 import TabBar from './components/TabBar.vue'
 import DesktopTaskbar from './components/DesktopTaskbar.vue'
 import StartScreen from './components/StartScreen.vue'
@@ -184,6 +191,7 @@ export default {
     FilePreview,
     NotificationSystem,
     NotificationHub,
+    ControlCenterPanel,
     ConfirmDialog,
     DeviceManager,
     SearchPage,
@@ -194,7 +202,8 @@ export default {
     WeatherApp,
     TabBar,
     DesktopTaskbar,
-    StartScreen
+    StartScreen,
+    SystemConsole
   },
   setup() {
     const tabStore = useTabStore()
@@ -219,6 +228,7 @@ export default {
     const editorSessions = reactive({})
 
     const hubVisible = ref(false)
+    const controlCenterVisible = ref(false)
     const avatarUrl = ref('')
     const deviceName = ref('WebOS Device')
     const hubOrigin = ref({ x: null, y: null })
@@ -228,6 +238,8 @@ export default {
     const calculatorPosition = ref({ x: 84, y: 96 })
     const calculatorDragging = ref(false)
     const calculatorDragOffset = ref({ x: 0, y: 0 })
+    let calculatorDragFrame = 0
+    const calculatorDragTarget = { x: 0, y: 0 }
 
     const startTiles = [
       { key: 'files', label: '文件浏览', appName: 'FILE BROWSER', tone: 'emerald' },
@@ -238,7 +250,8 @@ export default {
       { key: 'taskflow', label: '任务日历', appName: 'TASKFLOW CALENDAR', tone: 'red' },
       { key: 'calculator', label: '计算器', appName: 'CALCULATOR', tone: 'amber' },
       { key: 'checklist', label: '检查清单', appName: 'CHECKLIST', tone: 'cyan' },
-      { key: 'weather', label: '天气', appName: 'WEATHER', tone: 'blue' }
+      { key: 'weather', label: '天气', appName: 'WEATHER', tone: 'blue' },
+      { key: 'system-console', label: '系统控制台', appName: 'SYSTEM CONSOLE', tone: 'slate' }
     ]
 
     const activeTab = computed(() => tabStore.activeTab)
@@ -250,8 +263,7 @@ export default {
     )
 
     const calculatorFloatStyle = computed(() => ({
-      left: `${calculatorPosition.value.x}px`,
-      top: `${calculatorPosition.value.y}px`
+      transform: `translate3d(${Math.round(calculatorPosition.value.x)}px, ${Math.round(calculatorPosition.value.y)}px, 0)`
     }))
 
     const appContainerStyle = computed(() => {
@@ -283,6 +295,47 @@ export default {
     const logoutListener = () => {
       isLoggedIn.value = false
       disconnectWebSocket()
+    }
+
+    const shouldIgnoreGlobalShortcut = (event) => {
+      if (!event) return true
+      const target = event.target
+      if (!target || typeof target !== 'object') return false
+
+      const tagName = String(target.tagName || '').toLowerCase()
+      if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
+        return true
+      }
+
+      if (target.isContentEditable) {
+        return true
+      }
+
+      return false
+    }
+
+    const handleGlobalShortcuts = (event) => {
+      if (!event) return
+
+      const key = String(event.key || '').toLowerCase()
+      const isCloseTabShortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === 'w'
+      if (!isCloseTabShortcut) return
+
+      if (shouldIgnoreGlobalShortcut(event)) return
+
+      const tab = activeTab.value
+      if (!tab || tab.closeable === false) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+
+      if (tab.type === 'editor') {
+        delete editorSessions[tab.id]
+      }
+
+      tabStore.closeTab(tab.id)
     }
 
     let reminderTimer = null
@@ -404,6 +457,7 @@ export default {
       initTheme()
       initAnimationMode()
       window.addEventListener('resize', syncCalculatorPositionOnResize)
+      window.addEventListener('keydown', handleGlobalShortcuts, true)
 
       if (notificationSystemRef.value) {
         setNotificationRef(notificationSystemRef.value)
@@ -444,6 +498,7 @@ export default {
       stopCalculatorDrag()
       window.removeEventListener('resize', syncCalculatorPositionOnResize)
       window.removeEventListener('logout', logoutListener)
+      window.removeEventListener('keydown', handleGlobalShortcuts, true)
     })
 
     const navigatePath = (path) => {
@@ -482,6 +537,10 @@ export default {
       tabStore.openWeatherTab('天气')
     }
 
+    const openSystemConsoleTab = () => {
+      tabStore.openSystemConsoleTab('系统控制台')
+    }
+
     const clampCalculatorPosition = (x, y) => {
       const shell = calculatorFloatRef.value
       const shellWidth = shell?.offsetWidth || 400
@@ -502,21 +561,35 @@ export default {
 
     const onCalculatorDragMove = (event) => {
       if (!calculatorDragging.value) return
-      updateCalculatorPosition(
-        event.clientX - calculatorDragOffset.value.x,
-        event.clientY - calculatorDragOffset.value.y
-      )
+
+      calculatorDragTarget.x = event.clientX - calculatorDragOffset.value.x
+      calculatorDragTarget.y = event.clientY - calculatorDragOffset.value.y
+
+      if (calculatorDragFrame) return
+
+      calculatorDragFrame = window.requestAnimationFrame(() => {
+        calculatorDragFrame = 0
+        if (!calculatorDragging.value) return
+        updateCalculatorPosition(calculatorDragTarget.x, calculatorDragTarget.y)
+      })
     }
 
     const stopCalculatorDrag = () => {
       if (!calculatorDragging.value) return
       calculatorDragging.value = false
+
+      if (calculatorDragFrame) {
+        window.cancelAnimationFrame(calculatorDragFrame)
+        calculatorDragFrame = 0
+      }
+
       window.removeEventListener('pointermove', onCalculatorDragMove)
       window.removeEventListener('pointerup', stopCalculatorDrag)
     }
 
     const startCalculatorDrag = (event) => {
       if (event.button !== 0) return
+      event.preventDefault()
 
       const shell = calculatorFloatRef.value
       if (!shell) return
@@ -596,6 +669,9 @@ export default {
           break
         case 'weather':
           openWeatherTab()
+          break
+        case 'system-console':
+          openSystemConsoleTab()
           break
         default:
           break
@@ -727,6 +803,8 @@ export default {
     }
 
     const openHub = (payload) => {
+      controlCenterVisible.value = false
+
       if (payload) {
         if (payload.avatarUrl) {
           avatarUrl.value = payload.avatarUrl
@@ -738,6 +816,11 @@ export default {
       }
 
       hubVisible.value = true
+    }
+
+    const openControlCenter = () => {
+      hubVisible.value = false
+      controlCenterVisible.value = true
     }
 
     const closeEditorTab = () => {
@@ -759,6 +842,7 @@ export default {
       taskReminder,
       notificationSystemRef,
       hubVisible,
+      controlCenterVisible,
       avatarUrl,
       animationMode,
       deviceName,
@@ -782,6 +866,7 @@ export default {
       openCalculatorTab,
       openChecklistTab,
       openWeatherTab,
+      openSystemConsoleTab,
       toggleCalculatorMiniMode,
       disableCalculatorMiniMode,
       startCalculatorDrag,
@@ -799,6 +884,7 @@ export default {
       handleLogout,
       closeEditorTab,
       openHub,
+      openControlCenter,
       handleAvatarChangeFromHub
     }
   }
@@ -891,6 +977,8 @@ export default {
 
 .calculator-float {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 12050;
   width: min(420px, calc(100vw - 20px));
   border-radius: 12px;
@@ -898,6 +986,7 @@ export default {
   overflow: hidden;
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(6px);
+  will-change: transform;
 }
 
 .calculator-float-bar {

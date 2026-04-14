@@ -3,6 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { spawn } from 'child_process'
 import os from 'os'
+import fs from 'fs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -46,8 +47,11 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:5173')
     mainWindow.webContents.openDevTools()
   } else {
-    // 生产环境：加载打包后的文件
-    mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'))
+    // 生产环境：优先加载 dist/web，兼容旧版本 dist/index.html。
+    const bundledIndexPath = path.join(__dirname, 'dist', 'web', 'index.html')
+    const legacyBundledIndexPath = path.join(__dirname, 'dist', 'index.html')
+    const indexPath = fs.existsSync(bundledIndexPath) ? bundledIndexPath : legacyBundledIndexPath
+    mainWindow.loadFile(indexPath)
   }
 
   mainWindow.on('closed', () => {

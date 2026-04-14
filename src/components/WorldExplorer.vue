@@ -164,25 +164,6 @@ export default {
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 255, 170, 0.3) transparent;
-}
-
-.map-scroll-container::-webkit-scrollbar {
-  height: 6px;
-}
-
-.map-scroll-container::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.map-scroll-container::-webkit-scrollbar-thumb {
-  background: rgba(0, 255, 170, 0.3);
-  border-radius: 3px;
-}
-
-.map-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 255, 170, 0.5);
 }
 
 .map-regions-track {

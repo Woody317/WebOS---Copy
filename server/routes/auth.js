@@ -1,5 +1,6 @@
 import express from 'express'
 import { v4 as uuidv4 } from 'uuid'
+import QRCode from 'qrcode'
 import authManager from '../lib/auth.js'
 import { authenticate } from '../middleware/auth.js'
 import os from 'os'
@@ -109,28 +110,48 @@ router.post('/change-password', authenticate, (req, res) => {
  * 生成二维码（用于快速登录）
  * 参数：baseUrl（必需）、deviceName（可选）
  */
-router.get('/qrcode', (req, res) => {
+router.get('/qrcode', async (req, res) => {
   try {
-    const { baseUrl } = req.query
-    
-    if (!baseUrl) {
+    const rawBaseUrl = String(req.query?.baseUrl || '').trim()
+
+    if (!rawBaseUrl) {
       return res.status(400).json({ error: '缺少 baseUrl 参数' })
     }
 
+    let parsedBaseUrl = null
+    try {
+      parsedBaseUrl = new URL(rawBaseUrl)
+    } catch {
+      return res.status(400).json({ error: 'baseUrl 格式无效' })
+    }
+
+    if (!['http:', 'https:'].includes(parsedBaseUrl.protocol)) {
+      return res.status(400).json({ error: 'baseUrl 协议仅支持 http/https' })
+    }
+
+    const baseUrl = parsedBaseUrl.toString().replace(/\/$/, '')
+
     const deviceId = uuidv4()
     const deviceName = req.query.deviceName || 'Mobile Device'
-    
-    // 生成 QR 码 URL
-    const qrCodeUrl = authManager.generateQRCodeUrl(baseUrl, deviceId, deviceName)
-    
-    if (!qrCodeUrl) {
+
+    const token = authManager.generateToken(deviceId, deviceName)
+    if (!token) {
       return res.status(500).json({ error: '无法生成二维码' })
     }
+
+    const joiner = baseUrl.includes('?') ? '&' : '?'
+    const loginUrl = `${baseUrl}${joiner}token=${encodeURIComponent(token)}`
+    const qrCodeUrl = await QRCode.toDataURL(loginUrl, {
+      width: 300,
+      margin: 1,
+      errorCorrectionLevel: 'M'
+    })
 
     console.log(`[AUTH] 📱 二维码已生成: ${deviceName}`)
     res.json({
       success: true,
       qrCodeUrl,
+      loginUrl,
       deviceId,
       message: '二维码生成成功'
     })
@@ -197,31 +218,26 @@ router.get('/access-urls', (req, res) => {
     // 获取本机IP地址
     const interfaces = os.networkInterfaces()
     let localIP = 'localhost'
-    
+
+    outer:
     for (const name of Object.keys(interfaces)) {
-      for (const iface of interfaces[name]) {
+      for (const iface of interfaces[name] || []) {
         if (iface.family === 'IPv4' && !iface.internal) {
           localIP = iface.address
-          break
+          break outer
         }
       }
     }
 
     const protocol = req.protocol || 'http'
-    const port = process.env.PORT || 3000
-    const hostname = req.get('host') || `localhost:${port}`
-    
-    // 获取原始host（可能包含端口，如果是浏览器访问的话）
-    const hostParts = hostname.split(':')
-    const baseIP = hostParts[0]
-    
-    // 构造访问地址
-    const localUrl = `${protocol}://${baseIP}:5173` // 开发环境Vite端口
-    const lanUrl = `${protocol}://${localIP}:8080` // 可访问的局域网地址
-    
+    const port = Number(process.env.PORT || 3000)
+    const hostHeader = String(req.get('host') || '')
+    const hostWithoutPort = hostHeader ? hostHeader.split(':')[0] : 'localhost'
+    const localHost = hostWithoutPort === '127.0.0.1' ? '127.0.0.1' : 'localhost'
+
     res.json({
       success: true,
-      local: `${protocol}://${hostname}`,
+      local: `${protocol}://${localHost}:${port}`,
       lan: `${protocol}://${localIP}:${port}`,
       ip: localIP,
       port: port,

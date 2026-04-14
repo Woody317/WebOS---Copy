@@ -466,28 +466,6 @@ export default {
   border-radius: 8px;
 }
 
-/* 滚动条样式 */
-.folder-list::-webkit-scrollbar,
-.dialog-body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.folder-list::-webkit-scrollbar-track,
-.dialog-body::-webkit-scrollbar-track {
-  background: var(--bg-highlight-light);
-}
-
-.folder-list::-webkit-scrollbar-thumb,
-.dialog-body::-webkit-scrollbar-thumb {
-  background: var(--text-secondary);
-  border-radius: 3px;
-}
-
-.folder-list::-webkit-scrollbar-thumb:hover,
-.dialog-body::-webkit-scrollbar-thumb:hover {
-  background: var(--text-color);
-}
-
 /* 响应式 */
 @media (max-width: 600px) {
   .save-as-dialog {

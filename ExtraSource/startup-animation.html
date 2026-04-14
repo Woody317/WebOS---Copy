@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Startup Ring Animation</title>
+    <style>
+      :root {
+        --bg: #040915;
+        --cyan: #7bf3ff;
+        --white-cyan: #eeffff;
+        --yellow: #f1f4ba;
+        --red: #ff5a3f;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background:
+          radial-gradient(90vmax 50vmax at 75% 20%, rgba(45, 110, 173, 0.16), transparent 70%),
+          radial-gradient(70vmax 40vmax at 15% 80%, rgba(20, 84, 128, 0.18), transparent 74%),
+          var(--bg);
+        font-family: "SF Pro Display", "Segoe UI", sans-serif;
+        transition: background 1100ms ease;
+      }
+
+      body.phase-complete {
+        background:
+          radial-gradient(90vmax 46vmax at 50% 50%, rgba(120, 212, 255, 0.1), transparent 62%),
+          radial-gradient(80vmax 40vmax at 50% -10%, rgba(20, 91, 140, 0.12), transparent 70%),
+          var(--bg);
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgba(56, 96, 132, 0.34) 0.8px, transparent 0.8px);
+        background-size: 14px 14px;
+        opacity: 0.35;
+        transition: opacity 900ms ease;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle at center, transparent 50%, rgba(0, 0, 0, 0.56) 100%);
+        transition: opacity 900ms ease;
+      }
+
+      body.phase-complete::before {
+        opacity: 0.08;
+      }
+
+      body.phase-complete::after {
+        opacity: 0.74;
+      }
+
+      .scene {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        place-items: center;
+        perspective: 1400px;
+        overflow: hidden;
+      }
+
+      .boot-loader {
+        width: min(62vmin, 420px);
+        aspect-ratio: 1;
+        position: relative;
+        z-index: 4;
+        display: grid;
+        place-items: center;
+        animation: boot-in 960ms cubic-bezier(0.19, 0.95, 0.28, 1) both;
+        transition: transform 1250ms cubic-bezier(0.18, 0.88, 0.24, 1), opacity 1000ms ease, filter 1000ms ease;
+        will-change: transform, opacity, filter;
+      }
+
+      body.phase-pass .boot-loader {
+        transform: scale(12.5) translateZ(0) rotate(3deg);
+        opacity: 0;
+        filter: blur(5px) brightness(1.35);
+      }
+
+      body.phase-complete .boot-loader {
+        transform: scale(0.22) translateZ(0) rotate(-8deg);
+        opacity: 0;
+        filter: blur(10px) brightness(1.2);
+      }
+
+      .core {
+        width: 82%;
+        aspect-ratio: 1;
+        position: relative;
+        filter: drop-shadow(0 0 18px rgba(73, 224, 255, 0.16));
+        animation: breathe 3s ease-in-out infinite;
+      }
+
+      body.phase-pass .core {
+        animation-duration: 0.72s;
+      }
+
+      svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .ring {
+        fill: none;
+        stroke-linecap: round;
+      }
+
+      .outer-cyan {
+        stroke: var(--cyan);
+        stroke-width: 12;
+        stroke-dasharray: 225 455;
+        filter: url(#glow-cyan);
+      }
+
+      .outer-white {
+        stroke: var(--white-cyan);
+        stroke-width: 8;
+        stroke-dasharray: 255 340;
+        stroke-dashoffset: 82;
+      }
+
+      .mid-yellow {
+        stroke: var(--yellow);
+        stroke-width: 7;
+        stroke-dasharray: 98 392;
+        stroke-dashoffset: 248;
+      }
+
+      .thin-guide {
+        stroke: rgba(255, 250, 214, 0.92);
+        stroke-width: 3.8;
+        stroke-dasharray: 125 282;
+        stroke-dashoffset: 16;
+      }
+
+      .inner-red {
+        stroke: var(--red);
+        stroke-width: 8;
+        filter: url(#glow-red);
+      }
+
+      .outer-group {
+        transform-origin: 50% 50%;
+        animation: spin-cw 8.4s linear infinite;
+      }
+
+      body.phase-pass .outer-group {
+        animation-duration: 1.2s;
+      }
+
+      .outer-white-group {
+        transform-origin: 50% 50%;
+        animation: spin-ccw 6.2s linear infinite;
+      }
+
+      body.phase-pass .outer-white-group {
+        animation-duration: 0.95s;
+      }
+
+      .yellow-group {
+        transform-origin: 50% 50%;
+        animation: spin-cw 10.2s linear infinite;
+      }
+
+      body.phase-pass .yellow-group {
+        animation-duration: 1.35s;
+      }
+
+      .thin-group {
+        transform-origin: 50% 50%;
+        animation: spin-ccw 5.4s linear infinite;
+      }
+
+      body.phase-pass .thin-group {
+        animation-duration: 0.84s;
+      }
+
+      .red-group {
+        transform-origin: 50% 50%;
+        animation: red-pulse 2.3s ease-in-out infinite;
+      }
+
+      body.phase-pass .red-group {
+        animation-duration: 0.65s;
+      }
+
+      body.phase-complete .outer-group,
+      body.phase-complete .outer-white-group,
+      body.phase-complete .yellow-group,
+      body.phase-complete .thin-group,
+      body.phase-complete .red-group,
+      body.phase-complete .dust {
+        animation-play-state: paused;
+      }
+
+      .dust {
+        transform-origin: 50% 50%;
+        animation: spin-ccw 11s linear infinite;
+      }
+
+      .dust circle {
+        fill: #37dfff;
+        opacity: 0.8;
+        animation: twinkle 2.1s ease-in-out infinite;
+      }
+
+      .dust circle:nth-child(2n) {
+        animation-delay: 220ms;
+      }
+
+      .dust circle:nth-child(3n) {
+        animation-delay: 440ms;
+      }
+
+      .dust circle:nth-child(4n) {
+        animation-delay: 660ms;
+      }
+
+      .boot-glow {
+        position: absolute;
+        inset: 18%;
+        border-radius: 50%;
+        box-shadow:
+          0 0 35px rgba(83, 228, 255, 0.24),
+          inset 0 0 28px rgba(255, 88, 56, 0.14);
+        pointer-events: none;
+      }
+
+      .scan {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(from -90deg, transparent 0deg, rgba(137, 247, 255, 0.5) 14deg, transparent 25deg);
+        mask: radial-gradient(circle at center, transparent 56%, black 59%, black 70%, transparent 73%);
+        animation: scan 2.8s linear infinite;
+      }
+
+      .portal-flash {
+        position: absolute;
+        inset: -12vmax;
+        pointer-events: none;
+        z-index: 5;
+        opacity: 0;
+        background:
+          radial-gradient(circle at center, rgba(119, 244, 255, 0.88) 0 10%, rgba(139, 254, 255, 0.35) 16%, rgba(121, 244, 255, 0.08) 26%, transparent 42%),
+          radial-gradient(circle at center, rgba(255, 82, 50, 0.23) 0 6%, transparent 18%);
+        mix-blend-mode: screen;
+      }
+
+      body.phase-pass .portal-flash {
+        animation: portal-flash 960ms ease-out both;
+      }
+
+      .fade-wave {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: min(54vmin, 360px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 2px solid rgba(145, 245, 255, 0.8);
+        box-shadow:
+          0 0 24px rgba(125, 245, 255, 0.55),
+          inset 0 0 20px rgba(125, 245, 255, 0.35);
+        transform: translate(-50%, -50%) scale(0.2);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 6;
+      }
+
+      body.phase-complete .fade-wave {
+        animation: fade-wave 1100ms cubic-bezier(0.14, 0.78, 0.23, 1) forwards;
+      }
+
+      .streaks {
+        position: absolute;
+        inset: -40vmax;
+        pointer-events: none;
+        z-index: 3;
+        opacity: 0;
+      }
+
+      .streak {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 2px;
+        height: 42vmax;
+        background: linear-gradient(to top, transparent 0%, rgba(123, 243, 255, 0.95) 50%, transparent 100%);
+        transform-origin: 50% 100%;
+        filter: blur(0.4px);
+        opacity: 0;
+      }
+
+      body.phase-pass .streaks {
+        opacity: 1;
+      }
+
+      body.phase-pass .streak {
+        animation: streak-rush 920ms cubic-bezier(0.2, 0.72, 0.18, 1) forwards;
+        animation-delay: var(--delay, 0ms);
+      }
+
+      body.phase-complete .streaks {
+        opacity: 0;
+        transition: opacity 480ms ease;
+      }
+
+      .dust-burst {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 7;
+      }
+
+      .spark {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: #94f8ff;
+        box-shadow: 0 0 8px rgba(148, 248, 255, 0.85);
+        transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateY(0);
+        opacity: 0;
+      }
+
+      body.phase-complete .spark {
+        animation: spark-burst 900ms cubic-bezier(0.08, 0.7, 0.2, 1) forwards;
+        animation-delay: var(--delay, 0ms);
+      }
+
+      @keyframes boot-in {
+        from {
+          opacity: 0;
+          transform: scale(0.55) rotate(-8deg);
+          filter: blur(4px);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1) rotate(0deg);
+          filter: blur(0);
+        }
+      }
+
+      @keyframes breathe {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.015);
+        }
+      }
+
+      @keyframes spin-cw {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes spin-ccw {
+        from {
+          transform: rotate(360deg);
+        }
+        to {
+          transform: rotate(0deg);
+        }
+      }
+
+      @keyframes red-pulse {
+        0%,
+        100% {
+          opacity: 0.92;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.02);
+        }
+      }
+
+      @keyframes twinkle {
+        0%,
+        100% {
+          opacity: 0.2;
+          transform: scale(0.8);
+        }
+        50% {
+          opacity: 0.95;
+          transform: scale(1.3);
+        }
+      }
+
+      @keyframes scan {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes portal-flash {
+        0% {
+          opacity: 0;
+          transform: scale(0.2);
+        }
+        35% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(3.8);
+        }
+      }
+
+      @keyframes streak-rush {
+        0% {
+          opacity: 0;
+          transform: rotate(var(--r)) translateY(0) scaleY(0.12);
+        }
+        25% {
+          opacity: 0.95;
+        }
+        100% {
+          opacity: 0;
+          transform: rotate(var(--r)) translateY(-98vmax) scaleY(1.2);
+        }
+      }
+
+      @keyframes fade-wave {
+        0% {
+          opacity: 0.92;
+          transform: translate(-50%, -50%) scale(0.35);
+        }
+        75% {
+          opacity: 0.2;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(2.15);
+        }
+      }
+
+      @keyframes spark-burst {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateY(0) scale(0.65);
+        }
+        25% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(var(--a, 0deg)) translateY(-18vmin) scale(0.15);
+        }
+      }
+
+      @media (max-width: 620px) {
+        .boot-loader {
+          width: min(80vmin, 360px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="scene" aria-label="系统启动流程动画">
+      <main class="boot-loader" aria-label="启动动画">
+        <div class="core">
+          <svg viewBox="0 0 320 320" role="img" aria-label="Sci-fi startup ring animation">
+            <defs>
+              <filter id="glow-cyan" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2.8" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="glow-red" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="1.8" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <g class="outer-group">
+              <circle class="ring outer-cyan" cx="160" cy="160" r="108" />
+            </g>
+
+            <g class="outer-white-group">
+              <circle class="ring outer-white" cx="160" cy="160" r="95" />
+            </g>
+
+            <g class="yellow-group">
+              <circle class="ring mid-yellow" cx="160" cy="160" r="78" />
+            </g>
+
+            <g class="thin-group">
+              <circle class="ring thin-guide" cx="160" cy="160" r="65" />
+            </g>
+
+            <g class="red-group">
+              <circle class="ring inner-red" cx="160" cy="160" r="53" />
+            </g>
+
+            <g class="dust" aria-hidden="true">
+              <circle cx="74" cy="138" r="1.9" />
+              <circle cx="80" cy="118" r="1.4" />
+              <circle cx="90" cy="100" r="1.7" />
+              <circle cx="103" cy="84" r="1.5" />
+              <circle cx="119" cy="72" r="1.8" />
+              <circle cx="137" cy="64" r="1.4" />
+              <circle cx="57" cy="156" r="1.5" />
+              <circle cx="60" cy="176" r="1.7" />
+              <circle cx="68" cy="195" r="1.5" />
+              <circle cx="80" cy="212" r="1.6" />
+              <circle cx="96" cy="226" r="1.8" />
+              <circle cx="114" cy="236" r="1.4" />
+            </g>
+          </svg>
+
+          <div class="boot-glow" aria-hidden="true"></div>
+          <div class="scan" aria-hidden="true"></div>
+        </div>
+      </main>
+
+      <div class="portal-flash" aria-hidden="true"></div>
+
+      <div class="streaks" aria-hidden="true">
+        <span class="streak" style="--r: 0deg; --delay: 0ms"></span>
+        <span class="streak" style="--r: 20deg; --delay: 35ms"></span>
+        <span class="streak" style="--r: 43deg; --delay: 75ms"></span>
+        <span class="streak" style="--r: 68deg; --delay: 120ms"></span>
+        <span class="streak" style="--r: 95deg; --delay: 160ms"></span>
+        <span class="streak" style="--r: 120deg; --delay: 90ms"></span>
+        <span class="streak" style="--r: 150deg; --delay: 135ms"></span>
+        <span class="streak" style="--r: 180deg; --delay: 40ms"></span>
+        <span class="streak" style="--r: 210deg; --delay: 85ms"></span>
+        <span class="streak" style="--r: 240deg; --delay: 120ms"></span>
+        <span class="streak" style="--r: 265deg; --delay: 170ms"></span>
+        <span class="streak" style="--r: 290deg; --delay: 65ms"></span>
+        <span class="streak" style="--r: 316deg; --delay: 105ms"></span>
+        <span class="streak" style="--r: 340deg; --delay: 145ms"></span>
+      </div>
+
+      <div class="fade-wave" aria-hidden="true"></div>
+
+      <div class="dust-burst" aria-hidden="true">
+        <span class="spark" style="--a: 0deg; --delay: 0ms"></span>
+        <span class="spark" style="--a: 22deg; --delay: 30ms"></span>
+        <span class="spark" style="--a: 48deg; --delay: 55ms"></span>
+        <span class="spark" style="--a: 74deg; --delay: 15ms"></span>
+        <span class="spark" style="--a: 96deg; --delay: 65ms"></span>
+        <span class="spark" style="--a: 120deg; --delay: 40ms"></span>
+        <span class="spark" style="--a: 146deg; --delay: 80ms"></span>
+        <span class="spark" style="--a: 170deg; --delay: 25ms"></span>
+        <span class="spark" style="--a: 196deg; --delay: 70ms"></span>
+        <span class="spark" style="--a: 220deg; --delay: 45ms"></span>
+        <span class="spark" style="--a: 246deg; --delay: 85ms"></span>
+        <span class="spark" style="--a: 270deg; --delay: 20ms"></span>
+        <span class="spark" style="--a: 296deg; --delay: 60ms"></span>
+        <span class="spark" style="--a: 322deg; --delay: 35ms"></span>
+        <span class="spark" style="--a: 344deg; --delay: 75ms"></span>
+      </div>
+    </div>
+
+    <script>
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const PASS_TO_COMPLETE_MS = 1300;
+      const COMPLETE_HOLD_MS = 320;
+
+      let finishStarted = false;
+      let finishStartedAt = 0;
+
+      function applyCompleteState() {
+        document.body.classList.remove('phase-pass');
+        document.body.classList.add('phase-complete');
+      }
+
+      function finishSplash() {
+        if (finishStarted) {
+          const elapsed = Date.now() - finishStartedAt;
+          return Math.max(0, PASS_TO_COMPLETE_MS + COMPLETE_HOLD_MS - elapsed);
+        }
+
+        finishStarted = true;
+        finishStartedAt = Date.now();
+
+        if (reduced) {
+          applyCompleteState();
+          return 120;
+        }
+
+        document.body.classList.add('phase-pass');
+        window.setTimeout(applyCompleteState, PASS_TO_COMPLETE_MS);
+
+        return PASS_TO_COMPLETE_MS + COMPLETE_HOLD_MS;
+      }
+
+      window.__WEBOS_SPLASH_FINISH = finishSplash;
+    </script>
+  </body>
+</html>

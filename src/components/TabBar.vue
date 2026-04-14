@@ -343,12 +343,20 @@ export default {
 
 <style scoped>
 .tab-bar {
+  --tb-chip-height: var(--taskbar-control-height, 36px);
+  --tb-chip-radius: var(--taskbar-control-radius, 12px);
+  --tb-chip-border-color: var(--taskbar-control-border-color, rgba(255, 255, 255, 0.24));
+  --tb-chip-bg: var(--taskbar-control-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08)));
+  --tb-chip-bg-hover: var(--taskbar-control-bg-hover, linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.13)));
+  --tb-chip-text: var(--taskbar-control-text, #eef4ff);
+  --tb-focus-ring: var(--taskbar-focus-ring, rgba(130, 188, 255, 0.72));
+
   display: flex;
   justify-content: space-between;
   align-items: center;
   background: transparent;
   padding: 0;
-  height: 42px;
+  height: var(--tb-chip-height);
   flex-shrink: 0;
   margin: 0;
 }
@@ -359,24 +367,25 @@ export default {
   height: 100%;
   overflow-x: auto;
   flex-grow: 1;
-  gap: 6px;
+  gap: 8px;
 }
 
 .tab-item {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
-  height: 36px;
-  cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.09);
-  color: #eef4ff;
+  padding: 0 12px;
+  height: var(--tb-chip-height);
+  border: 1px solid var(--tb-chip-border-color);
+  background: var(--tb-chip-bg);
+  color: var(--tb-chip-text);
   transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
     box-shadow 0.2s ease;
   position: relative;
-  border-radius: 8px;
+  border-radius: var(--tb-chip-radius);
   white-space: nowrap;
   user-select: none;
+  box-sizing: border-box;
+  font-size: 13px;
   cursor: grab;
 }
 
@@ -390,20 +399,20 @@ export default {
 }
 
 .tab-item:hover:not(.active) {
-  background-color: rgba(255, 255, 255, 0.16);
+  background: var(--tb-chip-bg-hover);
   border-color: rgba(255, 255, 255, 0.32);
   transform: translateY(-1px);
 }
 
 .tab-item.active {
-  background: rgba(145, 186, 255, 0.35);
+  background: linear-gradient(180deg, rgba(142, 188, 255, 0.46), rgba(108, 162, 242, 0.42));
   font-weight: 700;
-  border-color: rgba(192, 218, 255, 0.55);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24);
+  border-color: rgba(192, 218, 255, 0.64);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .tab-item.active:hover {
-  background: rgba(145, 186, 255, 0.45);
+  background: linear-gradient(180deg, rgba(152, 195, 255, 0.54), rgba(115, 170, 248, 0.48));
 }
 
 .tab-item.dragging {
@@ -422,8 +431,8 @@ export default {
 }
 
 .tab-icon {
-  margin-right: 7px;
-  font-size: 15px;
+  margin-right: 6px;
+  font-size: 14px;
 }
 
 .tab-name {
@@ -431,8 +440,8 @@ export default {
 }
 
 .tab-bar.icon-only-mode .tab-item {
-  padding: 8px 10px;
-  min-width: 36px;
+  padding: 0;
+  min-width: var(--tb-chip-height);
   justify-content: center;
 }
 
@@ -452,10 +461,10 @@ export default {
 .tab-bar.icon-only-mode .tab-item.closeable.active .tab-close {
   display: flex;
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 16px;
-  height: 16px;
+  top: -4px;
+  right: -4px;
+  width: 17px;
+  height: 17px;
   margin-left: 0;
   background: rgba(12, 22, 38, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.38);
@@ -463,13 +472,13 @@ export default {
 }
 
 .tabs-container.measure-expanded .tab-item {
-  padding: 8px 12px !important;
+  padding: 0 12px !important;
   min-width: 0 !important;
   justify-content: flex-start !important;
 }
 
 .tabs-container.measure-expanded .tab-icon {
-  margin-right: 7px !important;
+  margin-right: 6px !important;
 }
 
 .tabs-container.measure-expanded .tab-name {
@@ -495,7 +504,7 @@ export default {
   color: #edf4ff;
   opacity: 0.6;
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: 6px;
   width: 18px;
   height: 18px;
   display: flex;
@@ -511,16 +520,16 @@ export default {
 
 .tab-actions {
   position: relative;
-  margin-left: 10px;
+  margin-left: 8px;
 }
 
 .btn-add-tab {
-  background: rgba(255, 255, 255, 0.14);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  background: var(--tb-chip-bg);
+  color: var(--tb-chip-text);
+  border: 1px solid var(--tb-chip-border-color);
+  width: var(--tb-chip-height);
+  height: var(--tb-chip-height);
+  border-radius: var(--tb-chip-radius);
   font-size: 15px;
   cursor: pointer;
   transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
@@ -531,17 +540,22 @@ export default {
 
 .btn-add-tab:hover {
   transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.24);
+  background: var(--tb-chip-bg-hover);
   border-color: rgba(255, 255, 255, 0.4);
+}
+
+.btn-add-tab:focus-visible {
+  outline: 2px solid var(--tb-focus-ring);
+  outline-offset: 2px;
 }
 
 .tab-menu {
   position: absolute;
   right: 0;
-  top: 38px;
+  top: calc(100% + 8px);
   background: rgba(23, 33, 53, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
+  border-radius: 12px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   z-index: 100;
   width: 220px;
@@ -554,13 +568,13 @@ export default {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 13px;
+  padding: 10px 12px;
   background: none;
   border: none;
   text-align: left;
   cursor: pointer;
   color: #eaf2ff;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .menu-item:hover {
@@ -598,14 +612,13 @@ hr {
 
 @media (max-width: 768px) {
   .tab-bar {
-    height: 38px;
+    --tb-chip-height: 34px;
   }
 
   .tab-item {
-    padding: 4px 8px;
+    padding: 0 9px;
     font-size: 11px;
-    max-width: 110px;
-    height: 30px;
+    max-width: 120px;
   }
 
   .tab-name {

@@ -26,6 +26,12 @@
             <div class="device-details">
               <span class="device-ip">{{ currentDevice.ip }}</span>
               <span class="device-time">已连接 {{ formatConnectedTime(currentDevice.connectedAt) }}</span>
+              <span
+                class="device-battery"
+                :class="getBatteryClass(currentDevice.raw || currentDevice)"
+              >
+                {{ formatBatteryText(currentDevice.raw || currentDevice) }}
+              </span>
             </div>
           </div>
         </div>
@@ -54,6 +60,9 @@
               <div class="device-details">
                 <span class="device-ip">{{ device.ip }}</span>
                 <span class="device-time">已连接 {{ formatConnectedTime(device.connectedAt) }}</span>
+                <span class="device-battery" :class="getBatteryClass(device)">
+                  {{ formatBatteryText(device) }}
+                </span>
               </div>
             </div>
           </div>
@@ -74,6 +83,11 @@
     <div v-else class="empty-state section">
       <p>📵 当前只有你一个设备连接</p>
       <p class="hint">在其他设备上打开 WebOS Share 即可看到它们出现在这里</p>
+    </div>
+
+    <div class="console-hint section">
+      <h3>🎮 远程控制</h3>
+      <p>设备管理已移除远程控制入口，请在系统控制台中使用远程控制功能。</p>
     </div>
 
     <!-- 设备信息卡片 -->
@@ -145,6 +159,14 @@
             <span class="details-value">-</span>
           </div>
           <div class="details-row">
+            <span class="details-label">设备电量</span>
+            <span class="details-value">{{ formatBatteryText(selectedDevice) }}</span>
+          </div>
+          <div class="details-row">
+            <span class="details-label">电量更新时间</span>
+            <span class="details-value">{{ formatDateTime(selectedDevice.batteryUpdatedAt) }}</span>
+          </div>
+          <div class="details-row">
             <span class="details-label">浏览器 UA</span>
             <span class="details-value ua-text">{{ selectedDevice.userAgent || '-' }}</span>
           </div>
@@ -159,6 +181,7 @@
         </div>
       </div>
     </div>
+
   </div>
 </template>
 
@@ -179,12 +202,110 @@ export default {
     let refreshInterval = null
     let handleDeviceListUpdate = null
     let wsConnectedHandler = null
+    let pendingSocketConnectHandler = null
+    let socketRef = null
+    let socketDevicesListHandler = null
+    let socketConnectHandler = null
+    let socketServerConnectedHandler = null
+
+    const normalizeHost = (host) => String(host || '').trim().toLowerCase()
+
+    const isInvalidOrLoopbackHost = (host) => {
+      const normalized = normalizeHost(host)
+      return !normalized || normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1' || normalized === '0.0.0.0'
+    }
+
+    const normalizeIp = (ip) => String(ip || '').replace(/^::ffff:/i, '') || '-'
+
+    const normalizeBatteryLevel = (value) => {
+      const numeric = Number(value)
+      if (!Number.isFinite(numeric)) return null
+      return Math.max(0, Math.min(100, Math.round(numeric)))
+    }
+
+    const formatBatteryText = (device) => {
+      if (!device || device.batterySupported !== true) return '电量未知'
+
+      const level = normalizeBatteryLevel(device.batteryLevel)
+      const charging = device.batteryCharging === true
+
+      if (level === null) {
+        return charging ? '⚡ 充电中' : '电量 --'
+      }
+
+      return charging ? `⚡ ${level}%` : `${level}%`
+    }
+
+    const getBatteryClass = (device) => {
+      if (!device || device.batterySupported !== true) return 'is-unknown'
+
+      const level = normalizeBatteryLevel(device.batteryLevel)
+      if (device.batteryCharging === true) return 'is-charging'
+      if (level === null) return 'is-unknown'
+      if (level <= 20) return 'is-low'
+      if (level <= 50) return 'is-medium'
+      return 'is-high'
+    }
+
+    const normalizeDeviceList = (devices) => {
+      if (!Array.isArray(devices)) return []
+
+      const byId = new Map()
+
+      devices.forEach((device) => {
+        const id = String(device?.id || '').trim()
+        if (!id) return
+
+        byId.set(id, {
+          ...device,
+          id,
+          name: String(device?.name || '未知设备'),
+          ip: normalizeIp(device?.ip),
+          connectedAt: device?.connectedAt || null,
+          lastActivity: device?.lastActivity || null,
+          batterySupported: device?.batterySupported === true,
+          batteryLevel: normalizeBatteryLevel(device?.batteryLevel),
+          batteryCharging: device?.batteryCharging === true,
+          batteryUpdatedAt: device?.batteryUpdatedAt || null
+        })
+      })
+
+      return Array.from(byId.values()).sort((a, b) => {
+        const aTime = Number(a?.connectedAtTime || new Date(a?.connectedAt || 0).getTime() || 0)
+        const bTime = Number(b?.connectedAtTime || new Date(b?.connectedAt || 0).getTime() || 0)
+        return bTime - aTime
+      })
+    }
+
+    const applyDeviceList = (devices, source = 'unknown') => {
+      const newDevices = normalizeDeviceList(devices)
+
+      const oldDeviceIds = new Set(connectedDevices.value.map((d) => d.id))
+      const newDeviceIds = new Set(newDevices.map((d) => d.id))
+
+      const addedDevices = newDevices.filter((d) => !oldDeviceIds.has(d.id))
+      const removedDevices = connectedDevices.value.filter((d) => !newDeviceIds.has(d.id))
+
+      if (addedDevices.length > 0) {
+        console.log(`✨ [${source}] 有 ${addedDevices.length} 个新设备加入:`, addedDevices)
+      }
+      if (removedDevices.length > 0) {
+        console.log(`🔌 [${source}] 有 ${removedDevices.length} 个设备断开连接:`, removedDevices)
+      }
+
+      connectedDevices.value = newDevices
+
+      if (socketRef?.id) {
+        currentDeviceId.value = socketRef.id
+      }
+    }
 
     const accessUrl = computed(() => {
-      const host = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? (import.meta.env.VITE_PREFERRED_LAN_IP || serverInfo.value?.ip || 'localhost')
-        : window.location.hostname
-      const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
+      const currentHost = window.location.hostname
+      const host = isInvalidOrLoopbackHost(currentHost)
+        ? String(serverInfo.value?.ip || import.meta.env.VITE_PREFERRED_LAN_IP || 'localhost').trim()
+        : currentHost
+      const port = Number(serverInfo.value?.port || 3000)
       return `http://${host}:${port}`
     })
 
@@ -205,7 +326,7 @@ export default {
 
       return {
         name: current.name || '📱 当前设备',
-        ip: current.ip || 'localhost',
+        ip: normalizeIp(current.ip || 'localhost'),
         connectedAt: current.connectedAt || new Date(),
         icon: current.name ? current.name.charAt(0) : '📱',
         status: 'online',
@@ -310,8 +431,8 @@ export default {
       const newName = prompt(`请输入新的设备名称（当前：${device?.name || '未知'})：`)
       if (newName && newName.trim()) {
         const socket = getWebSocket()
-        if (socket) {
-          socket.emit('rename-device', { deviceId: deviceId, name: newName.trim() })
+        if (socket && socket.connected) {
+          socket.emit('rename-device', { targetDeviceId: deviceId, name: newName.trim() })
           notifyInfo('设备已重命名', newName.trim())
         }
       }
@@ -330,60 +451,65 @@ export default {
     const setupSocketListeners = (socket) => {
       if (!socket) return
 
-      currentDeviceId.value = socket.id
-      console.log(`📱 当前设备ID: ${socket.id}`)
+      if (handleDeviceListUpdate) {
+        window.removeEventListener('device-list-updated', handleDeviceListUpdate)
+      }
+
+      if (socketRef) {
+        if (socketDevicesListHandler) {
+          socketRef.off('devices-list', socketDevicesListHandler)
+        }
+        if (socketConnectHandler) {
+          socketRef.off('connect', socketConnectHandler)
+        }
+        if (socketServerConnectedHandler) {
+          socketRef.off('connected', socketServerConnectedHandler)
+        }
+      }
+
+      socketRef = socket
+
+      currentDeviceId.value = socket.id || currentDeviceId.value
+      console.log(`📱 当前设备ID: ${currentDeviceId.value}`)
 
       // 获取初始设备列表
       refreshDeviceList()
 
-      // 监听设备列表更新 - 通过 CustomEvent
+      // 监听设备列表更新 - 通过全局 CustomEvent（由 websocket.js 统一转发）
       handleDeviceListUpdate = (event) => {
-        console.log('📋 收到设备列表更新:', event.detail)
-        const newDevices = event.detail.devices || []
-        
-        // 检查是否有新设备加入/断开（用于日志和动画）
-        const oldDeviceIds = new Set(connectedDevices.value.map(d => d.id))
-        const newDeviceIds = new Set(newDevices.map(d => d.id))
-        
-        const addedDevices = newDevices.filter(d => !oldDeviceIds.has(d.id))
-        const removedDevices = connectedDevices.value.filter(d => !newDeviceIds.has(d.id))
-        
-        if (addedDevices.length > 0) {
-          console.log(`✨ 有 ${addedDevices.length} 个新设备加入:`, addedDevices)
-        }
-        if (removedDevices.length > 0) {
-          console.log(`🔌 有 ${removedDevices.length} 个设备断开连接:`, removedDevices)
-        }
-        
-        connectedDevices.value = newDevices
+        applyDeviceList(event?.detail?.devices, 'window-event')
       }
 
       window.addEventListener('device-list-updated', handleDeviceListUpdate)
 
-      // 兼容直接通过 socket 收到的事件
-      const socketDeviceListUpdatedHandler = (data) => {
-        console.log('📋 收到 Socket 设备列表更新:', data)
-        connectedDevices.value = data.devices || []
+      socketDevicesListHandler = (data) => {
+        applyDeviceList(data?.devices, 'socket-devices-list')
       }
 
-      const socketDevicesListHandler = (data) => {
-        console.log('📋 收到设备列表:', data)
-        connectedDevices.value = data.devices || []
+      socketConnectHandler = () => {
+        currentDeviceId.value = socket.id || ''
+        console.log(`♻️ Socket 重连成功，当前设备ID更新为: ${currentDeviceId.value}`)
+        refreshDeviceList()
       }
 
-      socket.on('device-list-updated', socketDeviceListUpdatedHandler)
+      socketServerConnectedHandler = () => {
+        if (socket.id && currentDeviceId.value !== socket.id) {
+          currentDeviceId.value = socket.id
+        }
+      }
+
       socket.on('devices-list', socketDevicesListHandler)
+      socket.on('connect', socketConnectHandler)
+      socket.on('connected', socketServerConnectedHandler)
 
       // 定期刷新设备列表（5秒一次）
+      if (refreshInterval) {
+        clearInterval(refreshInterval)
+      }
+
       refreshInterval = setInterval(() => {
         refreshDeviceList()
       }, 5000)
-
-      // 在组件卸载时移除 socket 监听
-      onUnmounted(() => {
-        socket.off('device-list-updated', socketDeviceListUpdatedHandler)
-        socket.off('devices-list', socketDevicesListHandler)
-      })
     }
 
     onMounted(() => {
@@ -408,6 +534,16 @@ export default {
       if (socket && socket.connected) {
         setupSocketListeners(socket)
       } else {
+        if (socket) {
+          socketRef = socketRef || socket
+          pendingSocketConnectHandler = () => {
+            if (socket.connected) {
+              setupSocketListeners(socket)
+            }
+          }
+          socket.once('connect', pendingSocketConnectHandler)
+        }
+
         // 如果此时 WebSocket 还未建立，等待全局 ws-connected 事件
         wsConnectedHandler = () => {
           const ws = getWebSocket()
@@ -427,14 +563,37 @@ export default {
       console.log('🌐 设备管理器已卸载')
       if (refreshInterval) {
         clearInterval(refreshInterval)
+        refreshInterval = null
       }
       if (handleDeviceListUpdate) {
         window.removeEventListener('device-list-updated', handleDeviceListUpdate)
+        handleDeviceListUpdate = null
       }
       if (wsConnectedHandler) {
         window.removeEventListener('ws-connected', wsConnectedHandler)
         wsConnectedHandler = null
       }
+
+      if (socketRef && pendingSocketConnectHandler) {
+        socketRef.off('connect', pendingSocketConnectHandler)
+      }
+      pendingSocketConnectHandler = null
+
+      if (socketRef) {
+        if (socketDevicesListHandler) {
+          socketRef.off('devices-list', socketDevicesListHandler)
+          socketDevicesListHandler = null
+        }
+        if (socketConnectHandler) {
+          socketRef.off('connect', socketConnectHandler)
+          socketConnectHandler = null
+        }
+        if (socketServerConnectedHandler) {
+          socketRef.off('connected', socketServerConnectedHandler)
+          socketServerConnectedHandler = null
+        }
+      }
+      socketRef = null
     })
 
     return {
@@ -451,6 +610,8 @@ export default {
       formatDateTime,
       extractOsVersion,
       copyDeviceId,
+      formatBatteryText,
+      getBatteryClass,
       renameDevice,
       refreshDeviceList,
       openDeviceDetails,
@@ -535,6 +696,21 @@ export default {
 
 .section {
   margin-bottom: 28px;
+}
+
+.console-hint {
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.console-hint p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
 }
 
 .section h3 {
@@ -631,6 +807,49 @@ export default {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+
+.device-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-primary);
+}
+
+.device-battery.is-high {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.device-battery.is-medium {
+  border-color: rgba(59, 130, 246, 0.48);
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.device-battery.is-low {
+  border-color: rgba(239, 68, 68, 0.52);
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.device-battery.is-charging {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.device-battery.is-unknown {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-secondary);
 }
 
 .device-actions {
@@ -944,6 +1163,10 @@ code {
   }
 
   .info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .remote-buttons {
     grid-template-columns: 1fr;
   }
 }

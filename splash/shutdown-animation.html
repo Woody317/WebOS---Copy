@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>系统关闭动画</title>
+    <style>
+      :root {
+        --bg-1: #0b1020;
+        --bg-2: #05070e;
+        --accent: #8de8ff;
+        --accent-soft: rgba(141, 232, 255, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        overflow: hidden;
+        font-family: "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background:
+          radial-gradient(70vmax 40vmax at 12% 10%, rgba(74, 126, 180, 0.24), transparent 68%),
+          radial-gradient(60vmax 34vmax at 88% 86%, rgba(49, 85, 136, 0.22), transparent 70%),
+          linear-gradient(180deg, var(--bg-1), var(--bg-2));
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgba(191, 225, 255, 0.12) 0.7px, transparent 0.7px);
+        background-size: 4px 4px;
+        opacity: 0.16;
+      }
+
+      .scene {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+
+      .ambient {
+        position: absolute;
+        width: min(58vmin, 420px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(circle at center, rgba(141, 232, 255, 0.18), transparent 70%);
+        filter: blur(8px);
+        transform: scale(1);
+        opacity: 0.9;
+      }
+
+      .shutdown-unit {
+        position: relative;
+        width: min(34vmin, 240px);
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        z-index: 2;
+      }
+
+      .ring {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid var(--accent-soft);
+        box-shadow: 0 0 18px rgba(141, 232, 255, 0.38), inset 0 0 14px rgba(141, 232, 255, 0.16);
+      }
+
+      .ring-main {
+        inset: 0;
+      }
+
+      .ring-sub {
+        inset: 12%;
+        border-color: rgba(141, 232, 255, 0.3);
+      }
+
+      .core {
+        width: 46%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 30% 28%, rgba(220, 245, 255, 0.95), rgba(118, 197, 246, 0.22) 46%, rgba(20, 31, 48, 0.72) 74%),
+          rgba(10, 15, 24, 0.82);
+        border: 1px solid rgba(185, 233, 255, 0.28);
+        display: grid;
+        place-items: center;
+        box-shadow:
+          0 0 22px rgba(129, 219, 255, 0.34),
+          inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      }
+
+      .orbit {
+        position: absolute;
+        border-radius: 50%;
+        border: 1.5px solid rgba(216, 245, 255, 0.42);
+        opacity: 0.9;
+      }
+
+      .orbit.outer {
+        inset: 17%;
+        border-top-color: rgba(147, 227, 255, 0.85);
+        border-right-color: rgba(147, 227, 255, 0.15);
+        border-bottom-color: rgba(147, 227, 255, 0.85);
+        border-left-color: rgba(147, 227, 255, 0.15);
+      }
+
+      .orbit.inner {
+        inset: 31%;
+        border-top-color: rgba(226, 249, 255, 0.8);
+        border-right-color: rgba(226, 249, 255, 0.12);
+        border-bottom-color: rgba(226, 249, 255, 0.8);
+        border-left-color: rgba(226, 249, 255, 0.12);
+      }
+
+      .core-dot {
+        position: absolute;
+        width: 18%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 32%, rgba(239, 252, 255, 0.95), rgba(146, 226, 255, 0.72) 42%, rgba(82, 144, 197, 0.66) 72%);
+        box-shadow:
+          0 0 16px rgba(153, 231, 255, 0.58),
+          inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      }
+
+      .flare {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 56%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, rgba(214, 245, 255, 0.9) 50%, transparent 100%);
+        transform: translate(-50%, -50%) rotate(18deg);
+        opacity: 0.7;
+      }
+
+      .blackout {
+        position: absolute;
+        inset: 0;
+        background: #000;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 9;
+      }
+
+      .off-label {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        margin: 0;
+        color: rgba(229, 238, 250, 0.74);
+        letter-spacing: 3px;
+        font-size: clamp(14px, 2vw, 20px);
+        font-weight: 500;
+        opacity: 0;
+        z-index: 10;
+      }
+
+      body.run .ambient {
+        animation: ambient-shut 3.8s ease forwards;
+      }
+
+      body.run .ring-main {
+        animation: ring-main-shut 3.8s cubic-bezier(0.18, 0.9, 0.2, 1) forwards;
+      }
+
+      body.run .ring-sub {
+        animation: ring-sub-shut 3.8s cubic-bezier(0.16, 0.86, 0.2, 1) forwards;
+      }
+
+      body.run .core {
+        animation: core-shut 3.8s ease forwards;
+      }
+
+      body.run .orbit.outer {
+        animation: orbit-outer-shut 3.8s linear forwards;
+      }
+
+      body.run .orbit.inner {
+        animation: orbit-inner-shut 3.8s linear forwards;
+      }
+
+      body.run .core-dot {
+        animation: dot-shut 3.8s ease forwards;
+      }
+
+      body.run .flare {
+        animation: flare-shut 3.8s ease forwards;
+      }
+
+      body.run .blackout {
+        animation: blackout-shut 4s linear forwards;
+      }
+
+      body.run .off-label {
+        animation: off-show 4s ease forwards;
+      }
+
+      @keyframes ambient-shut {
+        0% {
+          opacity: 0.92;
+          transform: scale(1);
+        }
+        60% {
+          opacity: 0.76;
+          transform: scale(1.12);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(2.6);
+        }
+      }
+
+      @keyframes ring-main-shut {
+        0% {
+          opacity: 1;
+          transform: scale(1) rotate(0deg);
+        }
+        36% {
+          transform: scale(1.05) rotate(70deg);
+        }
+        74% {
+          opacity: 0.9;
+          transform: scale(0.55) rotate(280deg);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(0.08) rotate(420deg);
+        }
+      }
+
+      @keyframes ring-sub-shut {
+        0% {
+          opacity: 0.88;
+          transform: scale(1) rotate(0deg);
+        }
+        48% {
+          transform: scale(1.1) rotate(-96deg);
+        }
+        80% {
+          opacity: 0.76;
+          transform: scale(0.46) rotate(-320deg);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(0.06) rotate(-450deg);
+        }
+      }
+
+      @keyframes core-shut {
+        0% {
+          opacity: 1;
+          transform: scale(1);
+          filter: brightness(1);
+        }
+        45% {
+          transform: scale(1.04);
+          filter: brightness(1.2);
+        }
+        78% {
+          opacity: 0.92;
+          transform: scale(0.58);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(0.05);
+          filter: brightness(1.35);
+        }
+      }
+
+      @keyframes orbit-outer-shut {
+        0% {
+          opacity: 0.9;
+          transform: rotate(0deg) scale(1);
+        }
+        60% {
+          opacity: 0.8;
+          transform: rotate(420deg) scale(1.06);
+        }
+        100% {
+          opacity: 0;
+          transform: rotate(980deg) scale(0.2);
+        }
+      }
+
+      @keyframes orbit-inner-shut {
+        0% {
+          opacity: 0.88;
+          transform: rotate(0deg) scale(1);
+        }
+        62% {
+          opacity: 0.76;
+          transform: rotate(-520deg) scale(1.08);
+        }
+        100% {
+          opacity: 0;
+          transform: rotate(-1220deg) scale(0.16);
+        }
+      }
+
+      @keyframes dot-shut {
+        0% {
+          opacity: 0.95;
+          transform: scale(1);
+        }
+        46% {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+        78% {
+          opacity: 0.72;
+          transform: scale(0.42);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(0.06);
+        }
+      }
+
+      @keyframes flare-shut {
+        0% {
+          opacity: 0.7;
+          transform: translate(-50%, -50%) rotate(18deg) scaleX(1);
+        }
+        52% {
+          opacity: 0.95;
+          transform: translate(-50%, -50%) rotate(18deg) scaleX(1.22);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -50%) rotate(18deg) scaleX(0.06);
+        }
+      }
+
+      @keyframes blackout-shut {
+        0%,
+        72% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes off-show {
+        0%,
+        78% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 0.78;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="scene" aria-label="系统关闭动画">
+      <div class="ambient" aria-hidden="true"></div>
+
+      <section class="shutdown-unit" aria-hidden="true">
+        <div class="ring ring-main"></div>
+        <div class="ring ring-sub"></div>
+        <div class="core">
+          <span class="orbit outer"></span>
+          <span class="orbit inner"></span>
+          <span class="flare"></span>
+          <span class="core-dot"></span>
+        </div>
+      </section>
+
+      <p class="off-label">POWERED OFF</p>
+      <div class="blackout" aria-hidden="true"></div>
+    </main>
+
+    <script>
+      const SHUTDOWN_ANIMATION_MS = 4100;
+      let startedAt = 0;
+      let started = false;
+
+      function startShutdownAnimation() {
+        if (started) {
+          const elapsed = Date.now() - startedAt;
+          return Math.max(0, SHUTDOWN_ANIMATION_MS - elapsed);
+        }
+
+        started = true;
+        startedAt = Date.now();
+        document.body.classList.remove('run');
+        void document.body.offsetWidth;
+        document.body.classList.add('run');
+        return SHUTDOWN_ANIMATION_MS;
+      }
+
+      window.__WEBOS_SHUTDOWN_START = startShutdownAnimation;
+      startShutdownAnimation();
+    </script>
+  </body>
+</html>

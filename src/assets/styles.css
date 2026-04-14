@@ -2,6 +2,8 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html, body {
@@ -21,6 +23,9 @@ html, body {
   --shadow-color: rgba(0, 0, 0, 0.1);
   --input-bg: #ffffff;
   --input-border: #d0d0d0;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(86, 112, 151, 0.45);
+  --scrollbar-thumb-hover: rgba(67, 95, 137, 0.72);
 }
 
 /* 深色模式 */
@@ -35,6 +40,21 @@ html, body {
   --shadow-color: rgba(0, 0, 0, 0.3);
   --input-bg: #333333;
   --input-border: #505050;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(136, 174, 230, 0.36);
+  --scrollbar-thumb-hover: rgba(156, 194, 248, 0.58);
+}
+
+html[data-theme='light'] {
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(86, 112, 151, 0.45);
+  --scrollbar-thumb-hover: rgba(67, 95, 137, 0.72);
+}
+
+html[data-theme='dark'] {
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(136, 174, 230, 0.36);
+  --scrollbar-thumb-hover: rgba(156, 194, 248, 0.58);
 }
 
 body {
@@ -52,23 +72,29 @@ body {
   height: 100%;
 }
 
-/* 滚动条样式 */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* 全局滚动条风格 */
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-corner {
   background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #d0d0d0;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #b0b0b0;
 }
 
 /* 按钮重置 */

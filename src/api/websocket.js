@@ -2,6 +2,137 @@ import { io } from 'socket.io-client'
 import { notificationController } from './notificationController'
 
 let socket = null
+let batteryManager = null
+let batteryCleanup = null
+let batteryReportTimer = null
+
+const BATTERY_REPORT_INTERVAL_MS = 60000
+
+const batterySnapshot = {
+  supported: false,
+  level: null,
+  charging: false
+}
+
+const normalizeBatteryLevel = (rawLevel) => {
+  const numeric = Number(rawLevel)
+  if (!Number.isFinite(numeric)) return null
+  return Math.max(0, Math.min(100, Math.round(numeric * 100)))
+}
+
+const emitBatterySnapshot = () => {
+  if (!socket || !socket.connected) return
+
+  socket.emit('device-battery', {
+    supported: batterySnapshot.supported,
+    level: batterySnapshot.level,
+    charging: batterySnapshot.charging
+  })
+}
+
+const updateBatterySnapshot = (nextState = {}) => {
+  batterySnapshot.supported = nextState.supported === true
+  batterySnapshot.level = Number.isFinite(Number(nextState.level))
+    ? Math.max(0, Math.min(100, Math.round(Number(nextState.level))))
+    : null
+  batterySnapshot.charging = nextState.charging === true
+
+  emitBatterySnapshot()
+}
+
+const clearBatteryReporting = () => {
+  if (batteryReportTimer) {
+    clearInterval(batteryReportTimer)
+    batteryReportTimer = null
+  }
+
+  if (typeof batteryCleanup === 'function') {
+    batteryCleanup()
+    batteryCleanup = null
+  }
+
+  batteryManager = null
+}
+
+const initBatteryReporting = async () => {
+  clearBatteryReporting()
+
+  if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') {
+    updateBatterySnapshot({
+      supported: false,
+      level: null,
+      charging: false
+    })
+    return
+  }
+
+  try {
+    batteryManager = await navigator.getBattery()
+
+    const applyBatteryState = () => {
+      updateBatterySnapshot({
+        supported: true,
+        level: normalizeBatteryLevel(batteryManager?.level),
+        charging: Boolean(batteryManager?.charging)
+      })
+    }
+
+    const handleLevelChange = () => {
+      applyBatteryState()
+    }
+
+    const handleChargingChange = () => {
+      applyBatteryState()
+    }
+
+    batteryManager.addEventListener('levelchange', handleLevelChange)
+    batteryManager.addEventListener('chargingchange', handleChargingChange)
+
+    batteryCleanup = () => {
+      batteryManager?.removeEventListener('levelchange', handleLevelChange)
+      batteryManager?.removeEventListener('chargingchange', handleChargingChange)
+    }
+
+    applyBatteryState()
+  } catch (error) {
+    console.warn('⚠️ 获取电池信息失败:', error)
+    updateBatterySnapshot({
+      supported: false,
+      level: null,
+      charging: false
+    })
+  }
+
+  batteryReportTimer = setInterval(() => {
+    emitBatterySnapshot()
+  }, BATTERY_REPORT_INTERVAL_MS)
+}
+
+const normalizeHost = (host) => String(host || '').trim().toLowerCase()
+
+const isInvalidOrLoopbackHost = (host) => {
+  const normalized = normalizeHost(host)
+  return !normalized || normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1' || normalized === '0.0.0.0'
+}
+
+const getWebSocketBase = () => {
+  const isDev = import.meta.env.DEV
+  const host = window.location.hostname
+  const isFileProtocol = window.location.protocol === 'file:'
+  const isElectron = Boolean(window.electron) || /Electron/i.test(window.navigator.userAgent || '')
+
+  if (isDev) {
+    const safeHost = isInvalidOrLoopbackHost(host) ? 'localhost' : host
+    return `http://${safeHost}:3000`
+  }
+
+  if (isElectron || isFileProtocol) {
+    // Electron 打包环境页面通常是 file://，这里必须显式指向本机后端。
+    return 'http://localhost:3000'
+  }
+
+  return window.location.origin
+}
 
 // 检测是否为 iOS Safari（包括 iPhone/iPad 上的原生 Safari）
 const isIOSSafari = (() => {
@@ -21,9 +152,7 @@ export const initWebSocket = (options = {}) => {
     return socket
   }
 
-  const apiBase = import.meta.env.DEV 
-    ? `http://${window.location.hostname}:3000`
-    : window.location.origin
+  const apiBase = getWebSocketBase()
 
   console.log(`🔌 正在连接 WebSocket: ${apiBase}`)
 
@@ -57,9 +186,21 @@ export const initWebSocket = (options = {}) => {
     ...options
   })
 
-  // 连接成功
+  // 连接成功（socket.io 标准事件）
+  socket.on('connect', () => {
+    console.log('✅ WebSocket 已连接:', socket.id)
+    emitBatterySnapshot()
+    try {
+      window.dispatchEvent(new CustomEvent('ws-connected', { detail: { clientId: socket.id } }))
+    } catch (e) {
+      // 在非浏览器环境中忽略
+    }
+  })
+
+  // 服务端握手完成回执（自定义事件）
   socket.on('connected', (data) => {
     console.log('✅ WebSocket 连接成功:', data)
+    emitBatterySnapshot()
     // 通知前端其他模块 WebSocket 已就绪
     try {
       window.dispatchEvent(new CustomEvent('ws-connected', { detail: data }))
@@ -76,6 +217,12 @@ export const initWebSocket = (options = {}) => {
   // 重新连接
   socket.on('reconnect', (attemptNumber) => {
     console.log(`♻️ WebSocket 重新连接 (尝试 ${attemptNumber})`)
+    emitBatterySnapshot()
+    try {
+      window.dispatchEvent(new CustomEvent('ws-connected', { detail: { clientId: socket.id, reconnect: true } }))
+    } catch (e) {
+      // ignore
+    }
   })
 
   // 文件变化事件
@@ -128,6 +275,8 @@ export const initWebSocket = (options = {}) => {
     console.log(`⚠️ WebSocket 断开连接: ${reason}`)
   })
 
+  void initBatteryReporting()
+
   return socket
 }
 
@@ -151,6 +300,8 @@ export const disconnectWebSocket = () => {
     socket.disconnect()
     socket = null
   }
+
+  clearBatteryReporting()
 }
 
 /**

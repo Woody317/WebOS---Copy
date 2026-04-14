@@ -1,10 +1,40 @@
 import { computed, ref } from 'vue'
-import { fileAPI } from './client.js'
+import { fileAPI, getAPIBase } from './client.js'
 
 const LEGACY_WALLPAPER_KEY = 'webos_desktop_wallpaper'
 
 const wallpaperDataUrl = ref('')
 const wallpaperLoaded = ref(false)
+
+const API_BASE = getAPIBase()
+let API_ORIGIN = ''
+
+try {
+  API_ORIGIN = new URL(API_BASE).origin
+} catch (error) {
+  API_ORIGIN = ''
+}
+
+const toAbsoluteUrl = (url) => {
+  const normalized = typeof url === 'string' ? url : ''
+  if (!normalized) return ''
+
+  // 已经是完整 http(s) 地址，直接返回
+  if (/^https?:\/\//i.test(normalized)) {
+    return normalized
+  }
+
+  // 相对路径，拼到 API_ORIGIN 上，保证在 file:// 场景也能访问
+  if (API_ORIGIN) {
+    try {
+      return new URL(normalized, API_ORIGIN).href
+    } catch (error) {
+      // fall through
+    }
+  }
+
+  return normalized
+}
 
 const applyDesktopWallpaperVar = (url) => {
   const root = document.documentElement
@@ -28,8 +58,9 @@ export async function refreshDesktopWallpaper() {
   try {
     const res = await fileAPI.getWallpaper()
     const exists = !!res?.data?.exists
-    const url = exists ? String(res?.data?.url || '') : ''
-    setWallpaperUrl(url)
+    const rawUrl = exists ? String(res?.data?.url || '') : ''
+    const absoluteUrl = toAbsoluteUrl(rawUrl)
+    setWallpaperUrl(absoluteUrl)
     return wallpaperDataUrl.value
   } catch (error) {
     if (error?.response?.status !== 404) {
@@ -55,8 +86,9 @@ export async function initDesktopWallpaper() {
 
 export async function uploadDesktopWallpaper(file) {
   const res = await fileAPI.uploadWallpaper(file)
-  const url = String(res?.data?.url || '')
-  setWallpaperUrl(url)
+  const rawUrl = String(res?.data?.url || '')
+  const absoluteUrl = toAbsoluteUrl(rawUrl)
+  setWallpaperUrl(absoluteUrl)
   return wallpaperDataUrl.value
 }
 

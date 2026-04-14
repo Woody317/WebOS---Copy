@@ -38,6 +38,57 @@
             <p class="qrcode-hint">用手机扫描二维码快速访问</p>
           </div>
         </div>
+
+        <div class="tunnel-section">
+          <h4>☁️ 临时公网隧道</h4>
+          <div class="setting-item setting-item-tunnel">
+            <label>当前状态:</label>
+            <span class="tunnel-status" :class="`status-${tunnelStatusClass}`">
+              {{ tunnelStatusLabel }}
+            </span>
+          </div>
+
+          <div v-if="tunnelInfo.url" class="setting-item setting-item-tunnel">
+            <label>临时地址:</label>
+            <code>{{ tunnelInfo.url }}</code>
+            <button class="btn-copy" :disabled="tunnelActionLoading" @click="copyTunnelUrl">📋 复制</button>
+          </div>
+          <div v-else class="setting-item setting-item-tunnel">
+            <label>映射目标:</label>
+            <code>{{ tunnelInfo.targetUrl || accessUrl }}</code>
+          </div>
+
+          <div class="theme-selector tunnel-actions">
+            <button
+              class="theme-btn"
+              :disabled="!canControlTunnel || isTunnelStarting || isTunnelStopping || isTunnelRunning || tunnelActionLoading"
+              @click="startTunnel"
+            >
+              🚀 启动隧道
+            </button>
+            <button
+              class="theme-btn"
+              :disabled="!canControlTunnel || isTunnelStarting || isTunnelStopping || !isTunnelRunning || tunnelActionLoading"
+              @click="stopTunnel"
+            >
+              🛑 关闭隧道
+            </button>
+            <button
+              class="theme-btn"
+              :disabled="!canControlTunnel || tunnelActionLoading"
+              @click="refreshTunnelStatus"
+            >
+              🔄 刷新状态
+            </button>
+          </div>
+
+          <p v-if="tunnelInfo.error" class="hint hint-error">{{ tunnelInfo.error }}</p>
+          <p class="hint">
+            {{ canControlTunnel
+              ? '隧道通过 cloudflared 后台运行，临时地址会自动更新；退出应用时会自动关闭。'
+              : '当前环境不支持临时公网隧道控制（仅 Electron 桌面版可用）。' }}
+          </p>
+        </div>
       </div>
 
       <div class="settings-section">
@@ -104,6 +155,27 @@
             </button>
           </div>
         </div>
+        <div class="setting-item">
+          <label>关闭动画:</label>
+          <div class="theme-selector">
+            <button
+              class="theme-btn"
+              :class="{ active: shutdownAnimationEnabled }"
+              :disabled="!canControlShutdownAnimation || shutdownAnimationLoading"
+              @click="setShutdownAnimationEnabled(true)"
+            >
+              🎬 开启
+            </button>
+            <button
+              class="theme-btn"
+              :class="{ active: !shutdownAnimationEnabled }"
+              :disabled="!canControlShutdownAnimation || shutdownAnimationLoading"
+              @click="setShutdownAnimationEnabled(false)"
+            >
+              ⏹ 关闭
+            </button>
+          </div>
+        </div>
         <div class="setting-item setting-item-wallpaper">
           <label>桌面壁纸:</label>
           <div class="wallpaper-actions">
@@ -132,6 +204,11 @@
         >
         <p class="hint">选择您喜欢的主题模式，设置将自动应用到所有界面</p>
         <p class="hint">动画档位: 关闭(无过渡) / 简易(轻动画) / 开启(完整动画)</p>
+        <p class="hint">
+          {{ canControlShutdownAnimation
+            ? '关闭动画仅在桌面版生效，开启后将先播放系统关闭动画再退出应用。'
+            : '当前环境不支持关闭动画开关（仅 Electron 桌面版可用）。' }}
+        </p>
         <p class="hint">壁纸显示方式: 按比例缩放并居中裁切，保持原图长宽比</p>
       </div>
 
@@ -299,7 +376,7 @@
 </template>
 
 <script>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { serverAPI, authAPI } from '../api/client.js'
 import { useTheme } from '../api/theme.js'
 import { useAnimationMode } from '../api/animation.js'
@@ -333,29 +410,116 @@ export default {
     const passwordError = ref('')
     const passwordSuccess = ref('')
     const passwordLoading = ref(false)
+    const shutdownAnimationEnabled = ref(false)
+    const shutdownAnimationLoading = ref(false)
+    const tunnelActionLoading = ref(false)
+    const tunnelInfo = ref({
+      status: 'idle',
+      url: '',
+      error: '',
+      targetUrl: '',
+      pid: null,
+      updatedAt: 0
+    })
+    let removeTunnelStatusListener = null
 
-    const pickHost = () => {
-      const host = window.location.hostname
-      const preferredHost = import.meta.env.VITE_PREFERRED_LAN_IP || '192.168.1.195'
-      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
-        return preferredHost
+    const canControlShutdownAnimation = computed(() => {
+      if (!props.isElectron) return false
+      if (typeof window === 'undefined') return false
+      return Boolean(
+        window.electron &&
+          typeof window.electron.getShutdownAnimationEnabled === 'function' &&
+          typeof window.electron.setShutdownAnimationEnabled === 'function'
+      )
+    })
+
+    const canControlTunnel = computed(() => {
+      if (!props.isElectron) return false
+      if (typeof window === 'undefined') return false
+      return Boolean(
+        window.electron &&
+          typeof window.electron.getCloudflaredTunnelStatus === 'function' &&
+          typeof window.electron.startCloudflaredTunnel === 'function' &&
+          typeof window.electron.stopCloudflaredTunnel === 'function'
+      )
+    })
+
+    const normalizeTunnelInfo = (payload) => {
+      const status = String(payload?.status || 'idle').trim() || 'idle'
+      return {
+        status,
+        url: String(payload?.url || '').trim(),
+        error: String(payload?.error || '').trim(),
+        targetUrl: String(payload?.targetUrl || '').trim(),
+        pid: Number(payload?.pid) || null,
+        updatedAt: Number(payload?.updatedAt) || Date.now()
       }
-      return host
     }
 
-    const accessUrl = computed(() => {
-      // 使用当前访问的实际IP/域名，而不是后端返回的可能错误的IP
-      const actualHost = pickHost()
-      const port = import.meta.env.DEV ? 5173 : 3000
-      return `http://${actualHost}:${port}`
+    const applyTunnelInfo = (payload) => {
+      tunnelInfo.value = normalizeTunnelInfo(payload)
+    }
+
+    const isTunnelRunning = computed(() => tunnelInfo.value.status === 'running')
+    const isTunnelStarting = computed(() => tunnelInfo.value.status === 'starting')
+    const isTunnelStopping = computed(() => tunnelInfo.value.status === 'stopping')
+
+    const tunnelStatusLabel = computed(() => {
+      switch (tunnelInfo.value.status) {
+        case 'running':
+          return '运行中'
+        case 'starting':
+          return '启动中'
+        case 'stopping':
+          return '关闭中'
+        case 'error':
+          return '异常'
+        default:
+          return '未启动'
+      }
     })
 
-    const lanUrl = computed(() => {
-      // 也用实际访问地址（局域网内访问就是通过这个IP）
-      const actualHost = pickHost()
-      const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
-      return `http://${actualHost}:${port}`
+    const tunnelStatusClass = computed(() => {
+      switch (tunnelInfo.value.status) {
+        case 'running':
+          return 'running'
+        case 'starting':
+          return 'starting'
+        case 'stopping':
+          return 'stopping'
+        case 'error':
+          return 'error'
+        default:
+          return 'idle'
+      }
     })
+
+    const normalizeHost = (host) => String(host || '').trim().toLowerCase()
+
+    const isInvalidOrLoopbackHost = (host) => {
+      const normalized = normalizeHost(host)
+      return !normalized || normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1' || normalized === '0.0.0.0'
+    }
+
+    const resolvedLanHost = computed(() => {
+      const currentHost = window.location.hostname
+      if (!isInvalidOrLoopbackHost(currentHost)) {
+        return currentHost
+      }
+
+      const fallbackHost = serverInfo.value?.ip || import.meta.env.VITE_PREFERRED_LAN_IP || 'localhost'
+      const sanitizedFallbackHost = String(fallbackHost || '').trim()
+      return sanitizedFallbackHost || 'localhost'
+    })
+
+    const resolvedPort = computed(() => {
+      const port = Number(serverInfo.value?.port || 3000)
+      return Number.isFinite(port) && port > 0 ? port : 3000
+    })
+
+    const accessUrl = computed(() => `http://${resolvedLanHost.value}:${resolvedPort.value}`)
+
+    const lanUrl = computed(() => `http://${resolvedLanHost.value}:${resolvedPort.value}`)
 
     const changePath = async () => {
       if (props.isElectron && window.electron) {
@@ -369,6 +533,21 @@ export default {
       }).catch(() => {
         alert('复制失败，请手动复制: ' + accessUrl.value)
       })
+    }
+
+    const copyTunnelUrl = async () => {
+      const url = tunnelInfo.value.url
+      if (!url) {
+        notifyError('复制失败', '当前没有可复制的临时隧道地址')
+        return
+      }
+
+      try {
+        await navigator.clipboard.writeText(url)
+        notifySuccess('复制成功', `已复制: ${url}`)
+      } catch (error) {
+        notifyError('复制失败', '请手动复制临时隧道地址')
+      }
     }
 
     const requestLogout = () => {
@@ -409,6 +588,102 @@ export default {
         notifySuccess('壁纸已恢复', '已切换回默认系统背景')
       } catch (error) {
         notifyError('恢复失败', error?.response?.data?.error || '恢复默认壁纸失败')
+      }
+    }
+
+    const loadShutdownAnimationSetting = async () => {
+      if (!canControlShutdownAnimation.value) {
+        shutdownAnimationEnabled.value = false
+        return
+      }
+
+      shutdownAnimationLoading.value = true
+      try {
+        const result = await window.electron.getShutdownAnimationEnabled()
+        shutdownAnimationEnabled.value = Boolean(result?.enabled)
+      } catch (error) {
+        console.warn('读取关闭动画设置失败:', error?.message || error)
+      } finally {
+        shutdownAnimationLoading.value = false
+      }
+    }
+
+    const setShutdownAnimationEnabled = async (enabled) => {
+      const next = Boolean(enabled)
+      if (shutdownAnimationEnabled.value === next) return
+
+      if (!canControlShutdownAnimation.value) {
+        notifyError('不可用', '当前环境不支持关闭动画设置')
+        return
+      }
+
+      shutdownAnimationLoading.value = true
+      try {
+        const result = await window.electron.setShutdownAnimationEnabled(next)
+        shutdownAnimationEnabled.value = Boolean(result?.enabled)
+        notifySuccess(
+          '设置已保存',
+          shutdownAnimationEnabled.value ? '已开启关闭动画' : '已关闭关闭动画'
+        )
+      } catch (error) {
+        notifyError('设置失败', error?.message || '关闭动画设置保存失败')
+      } finally {
+        shutdownAnimationLoading.value = false
+      }
+    }
+
+    const refreshTunnelStatus = async () => {
+      if (!canControlTunnel.value) {
+        applyTunnelInfo({ status: 'idle', url: '', error: '', targetUrl: accessUrl.value })
+        return
+      }
+
+      try {
+        const result = await window.electron.getCloudflaredTunnelStatus()
+        applyTunnelInfo(result)
+      } catch (error) {
+        applyTunnelInfo({
+          status: 'error',
+          url: '',
+          error: error?.message || '读取隧道状态失败',
+          targetUrl: accessUrl.value
+        })
+      }
+    }
+
+    const startTunnel = async () => {
+      if (!canControlTunnel.value || isTunnelRunning.value || isTunnelStarting.value) {
+        return
+      }
+
+      tunnelActionLoading.value = true
+      try {
+        const result = await window.electron.startCloudflaredTunnel()
+        applyTunnelInfo(result)
+        notifySuccess('隧道任务已发送', 'cloudflared 正在后台启动，请稍候查看状态。')
+      } catch (error) {
+        notifyError('启动失败', error?.message || 'cloudflared 隧道启动失败')
+        await refreshTunnelStatus()
+      } finally {
+        tunnelActionLoading.value = false
+      }
+    }
+
+    const stopTunnel = async () => {
+      if (!canControlTunnel.value || isTunnelStopping.value || !isTunnelRunning.value) {
+        return
+      }
+
+      tunnelActionLoading.value = true
+      try {
+        const result = await window.electron.stopCloudflaredTunnel()
+        applyTunnelInfo(result)
+        notifySuccess('隧道已关闭', '临时公网访问已停止。')
+      } catch (error) {
+        notifyError('关闭失败', error?.message || 'cloudflared 隧道关闭失败')
+        await refreshTunnelStatus()
+      } finally {
+        tunnelActionLoading.value = false
       }
     }
 
@@ -490,6 +765,15 @@ export default {
 
     // 获取服务器信息
     onMounted(async () => {
+      await loadShutdownAnimationSetting()
+      await refreshTunnelStatus()
+
+      if (canControlTunnel.value && typeof window.electron.onCloudflaredTunnelStatus === 'function') {
+        removeTunnelStatusListener = window.electron.onCloudflaredTunnelStatus((payload) => {
+          applyTunnelInfo(payload)
+        })
+      }
+
       try {
         if (props.isElectron && window.electron) {
           serverInfo.value = await window.electron.getServerInfo()
@@ -498,14 +782,11 @@ export default {
           serverInfo.value = res.data
         }
 
-        // 生成二维码 - 使用浏览器实际访问地址
-        // 重要：用 window.location.hostname 而不是 serverInfo.ip
-        const actualHost = pickHost() // 用户真实访问的IP（如192.168.1.195）
-        const port = import.meta.env.DEV ? 5173 : (serverInfo.value?.port || 3000)
-        const baseUrl = `http://${actualHost}:${port}`
+        // 生成二维码 - 统一指向 3000 入口（由后端静态页或开发代理承接）
+        const baseUrl = accessUrl.value
         
         console.log(`[Settings QR Init] 浏览器地址 = ${window.location.href}`)
-        console.log(`[Settings QR Init] 提取的Host = ${actualHost}:${port} -> ${baseUrl}`)
+        console.log(`[Settings QR Init] 手机入口地址 = ${baseUrl}`)
         
         try {
           // 调用后端API生成包含token的QR码（这样扫码就能自动登录）
@@ -513,12 +794,18 @@ export default {
           qrcodeUrl.value = res.data.qrCodeUrl
           console.log(`[Settings QR] ✅ 生成QR码指向: ${baseUrl}（包含token）`)
         } catch (qrError) {
-          console.warn('[Settings QR] ⚠️ 后端QR码生成失败，使用降级方案:', qrError.message)
-          // 降级方案：直接生成简单URL的QR码（无token，扫码后需手动登录）
-          qrcodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(baseUrl)}`
+          console.warn('[Settings QR] ⚠️ 后端QR码生成失败，已禁用外部二维码降级:', qrError.message)
+          qrcodeUrl.value = null
         }
       } catch (error) {
         console.error('获取服务器信息失败:', error)
+      }
+    })
+
+    onBeforeUnmount(() => {
+      if (typeof removeTunnelStatusListener === 'function') {
+        removeTunnelStatusListener()
+        removeTunnelStatusListener = null
       }
     })
 
@@ -529,6 +816,7 @@ export default {
       qrcodeUrl,
       changePath,
       copyUrl,
+      copyTunnelUrl,
       requestLogout,
       triggerWallpaperUpload,
       handleWallpaperChange,
@@ -542,6 +830,21 @@ export default {
       setTheme,
       animationMode,
       setAnimationMode,
+      shutdownAnimationEnabled,
+      shutdownAnimationLoading,
+      canControlShutdownAnimation,
+      setShutdownAnimationEnabled,
+      tunnelInfo,
+      tunnelActionLoading,
+      canControlTunnel,
+      isTunnelRunning,
+      isTunnelStarting,
+      isTunnelStopping,
+      tunnelStatusLabel,
+      tunnelStatusClass,
+      refreshTunnelStatus,
+      startTunnel,
+      stopTunnel,
       // 密码修改
       showChangePasswordDialog,
       passwordForm,
@@ -730,6 +1033,62 @@ code {
   font-size: 12px;
   color: var(--text-tertiary);
   text-align: center;
+}
+
+.tunnel-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.setting-item-tunnel {
+  align-items: center;
+}
+
+.tunnel-actions {
+  margin-top: 10px;
+}
+
+.tunnel-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.tunnel-status.status-idle {
+  color: #475569;
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(100, 116, 139, 0.4);
+}
+
+.tunnel-status.status-starting,
+.tunnel-status.status-stopping {
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(245, 158, 11, 0.52);
+}
+
+.tunnel-status.status-running {
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(5, 150, 105, 0.5);
+}
+
+.tunnel-status.status-error {
+  color: #991b1b;
+  background: rgba(248, 113, 113, 0.18);
+  border-color: rgba(220, 38, 38, 0.5);
+}
+
+.hint-error {
+  color: #dc2626;
+  font-style: normal;
 }
 
 /* 密码修改按钮 */
@@ -989,6 +1348,17 @@ code {
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
 }
 
+.theme-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.theme-btn:disabled:hover {
+  border-color: var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
 .setting-item-wallpaper {
   align-items: flex-start;
 }
@@ -1150,6 +1520,35 @@ code {
 :global(:root.dark-mode) .qrcode-display {
   background-color: var(--bg-tertiary);
   border-color: var(--border-color);
+}
+
+:global(:root.dark-mode) .tunnel-status.status-idle {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+:global(:root.dark-mode) .tunnel-status.status-starting,
+:global(:root.dark-mode) .tunnel-status.status-stopping {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+:global(:root.dark-mode) .tunnel-status.status-running {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+:global(:root.dark-mode) .tunnel-status.status-error {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.22);
+  border-color: rgba(252, 165, 165, 0.45);
+}
+
+:global(:root.dark-mode) .hint-error {
+  color: #fca5a5;
 }
 
 /* 响应式设计 */

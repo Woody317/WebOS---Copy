@@ -312,6 +312,43 @@ export const serverAPI = {
   }
 }
 
+/**
+ * 远程控制 API
+ */
+export const remoteAPI = {
+  /**
+   * 获取远程控制能力
+   */
+  getCapabilities() {
+    return apiClient.get('/remote/capabilities')
+  },
+
+  /**
+   * 获取控制中心状态
+   */
+  getControlCenterState() {
+    return apiClient.get('/remote/control-center-state')
+  },
+
+  /**
+   * 执行远程控制命令
+   */
+  sendCommand(command, payload = {}) {
+    let extraPayload = {}
+
+    if (typeof payload === 'number') {
+      extraPayload = { value: payload }
+    } else if (payload && typeof payload === 'object') {
+      extraPayload = payload
+    }
+
+    return apiClient.post('/remote/command', {
+      command,
+      ...extraPayload
+    })
+  }
+}
+
 // 导出 token 管理函数
 export { getToken, setToken, clearToken }
 
@@ -319,6 +356,7 @@ export default {
   fileAPI,
   authAPI,
   serverAPI,
+  remoteAPI,
   getToken,
   setToken,
   clearToken,
