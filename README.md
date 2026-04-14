@@ -1,3 +1,9 @@
+作者：v1.3将是旧系统风格的最后一代，感兴趣的可以来品尝一下这一坨大粪，基于electron架构写的程序一开就占掉500+MB的RAM，目前估计还有大量已知或未知，前端或后端问题没修完，作者有新想法了，这个项目就先烂在这里吧😊，ReadMe文件后面的基本都没做过翻译，你们想看英文版的自己手动翻译一下，作者懒得翻了
+V1.3 will be the last generation of the old system style, and those interested can come and taste this piece of shit. Programs written based on the electron architecture take up 500+MB of RAM as soon as they are launched. Currently, there are probably still a large number of known or unknown front-end or back-end issues that have not been fixed. The author has new ideas, so let's leave this project on hold for now 😊， Most of the content after the ReadMe file has not been translated. If you want to read the English version, please manually translate it yourself. The author is too lazy to translate it
+
+目前只支持windows系统，并且只在win11 25H2上得到过验证
+Currently, it only supports Windows systems and only has been validated on Win11 25H2
+
 # WebOS Share - 个人共享操作系统
 
 一个跑在电脑上的 Web 系统，打包成双击即用的桌面应用，电脑和手机通过局域网共享同一份文件。
@@ -11,10 +17,12 @@
 - ⚡ **实时同步** - 文件变化实时显示在所有连接的设备上
 - 🔧 **双击启动** - 打包成可执行文件，无需命令行操作
 - 🔒 **本地存储** - 所有文件存在电脑本地，安全可控
+- （作者：说的好听，但基本就是一坨屎）
 
 ## 快速开始
 
 ### 前置要求
+（作者：可以不用听，直接运行run.bat，都会给你配置好的）
 
 - Node.js 14+
 - npm 或 yarn
@@ -44,8 +52,10 @@
 4. **在浏览器中访问**
    - 本地访问: http://localhost:5173
    - 局域网访问: http://你的电脑IP:3000
+   - 可以不用听这个的，AI写的ReadMe纯大粪，正常来说应该访问的前端端口是3000
 
 ### 生产模式 - 打包成可执行文件
+（作者：这个也跳过好了，反正你知道你要输入的就是2和1就好了，我要输入的才是2和2。1和3是啥我忘了嘻嘻）
 
 #### Windows (.exe)
 
@@ -61,6 +71,7 @@ npm run build:exe
 ```bash
 # 首先修改 package.json 中的 build 配置（或创建 electron-builder.json）
 # 按照 Electron Builder 文档配置 macOS 打包参数
+# 这也是AI写的，爱信不信，沟槽的库克不做支持windows的MacOS ISO我有啥办法，xcode都用不了，only apple can du
 
 npm run electron-build
 ```
@@ -96,7 +107,7 @@ npm run dev:full
 npm run dev:full 2>&1 | grep -i "error"
 ```
 
-## 使用指南
+## 使用指南（仅供参考）
 
 ### 电脑端（主机）
 
@@ -122,16 +133,19 @@ npm run dev:full 2>&1 | grep -i "error"
 
 1. **连接到局域网**
    - 确保手机和电脑连接到同一个 WiFi 网络
+   - （作者：如果要在公网上访问，可以去设置里把零时cloudflare网络托管开着，cloudflare好人啊，爱你）
 
 2. **访问共享系统**
    - 打开浏览器，输入电脑IP：`http://192.168.1.100:3000`
    - 或扫描电脑端显示的二维码
    - 或使用计算机名：`http://computer.local:3000`
+   - （作者：最方便的就是去设置里扫二维码，浏览器输入的话建议用第一条，不要用第三条，这我没试过，并且IP地址也不一定是100）
 
 3. **使用体验**
    - 与电脑端完全相同
    - 支持浏览、上传、编辑、下载文件
    - 所有更改会实时同步
+   - （作者：一坨大粪）
 
 ## 项目结构
 
@@ -246,28 +260,35 @@ GET /api/files/watch
 - **Electron Builder** - Electron 应用打包工具
 
 ## 常见问题
+（作者：常见你牛魔呢，这不都废话吗）
 
 ### Q: 电脑关机后手机还能访问吗？
 **A:** 不能。这是设计特性，所有文件和服务都运行在电脑上。
+（作者：localhost和网络零时托管你主机不开你等着吃大粪呢）
 
 ### Q: 支持多少个设备同时访问？
 **A:** 理论上支持局域网内任意数量的设备，但取决于您的网络和电脑性能。建议同时 2-5 个设备。
+（作者：理论牛魔，就这一坨大粪，基于浏览器内核写的，我连100台又能怎，如何呢，又能怎，如何呢）
 
 ### Q: 文件会上传到云端吗？
 **A:** 不会。所有文件都存储在电脑本地，完全离线，更安全。
+（作者：……）
 
 ### Q: 如何更改共享文件夹位置？
 **A:** 电脑端菜单 "文件" → "选择共享文件夹"，或修改 `package.json` 中的默认路径。
+（作者：666我自己都不知道，你还怪好的嘞）
 
 ### Q: 支持哪些文件格式编辑？
 **A:** 支持所有文本文件：`.txt`, `.md`, `.json`, `.js`, `.ts`, `.html`, `.css`, `.py`, `.java` 等。
+（作者：放密码的狗屁，开是能开，但基本都有大大小小的bug，最傻逼的就是图片全屏之后关不掉了）
 
 ### Q: 如何设置开机自动启动？
 **A:** Windows 用户可以将快捷方式放到 `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup`。
+（作者：做成这个大粪样子还好意思要求添加到用户的开机自启文件夹里，等会儿卡得人家开机等100年，超越全球0.1%的用户）
 
 ## 开发协议
 
-本项目采用 MIT 许可证。任何个人或组织都可以自由使用、修改和分发。
+本项目采用 MIT 许可证。组织个人如想要一起合作开发请联系我，v我放这了（也不知道我后续会不会改）：wxid_b6rehi5bjgh212
 
 ## 功能规划
 
@@ -284,10 +305,12 @@ GET /api/files/watch
 ## 致谢
 
 感谢所有开源库的贡献者，使这个项目得以实现。
+（作者：啊对的对的，一个node_modules文件夹打开给我创飞起来）
 
 ## 支持
 
 如有问题或建议，欢迎提交 Issue 或 Pull Request。
+（作者：你们随便喷吧）
 
 ---
 
